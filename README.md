@@ -74,17 +74,16 @@ Restart the IDE afterwards.
 
 ### PlatformIO
 
-From the [PlatformIO Registry](https://registry.platformio.org/libraries/bratas/IslamicTool):
-
-```ini
-lib_deps = bratas/IslamicTool@^2.0.0
-```
-
-Or straight from this repository, which works without the registry:
+Straight from this repository:
 
 ```ini
 lib_deps = https://github.com/Andrisetianabrata/IslamicTool.git
 ```
+
+The same release is also published to the
+[PlatformIO Registry](https://registry.platformio.org/libraries/bratas/IslamicTool)
+as `bratas/IslamicTool@^2.0.0` (publish it from this repository with
+`pio pkg publish` after `pio login`).
 
 ## Quick start
 
