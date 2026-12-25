@@ -1,7 +1,7 @@
 {
-  "name": "GoHijri",
-  "version": "1.0.1",
-  "description": "Gregorian, arithmetic Hijri, and Umm al-Qura date conversion for Arduino, ESP32, and ESP8266.",
+  "name": "IslamicTool",
+  "version": "2.0.0",
+  "description": "Gregorian, arithmetic Hijri, Umm al-Qura, Javanese calendar and prayer-time calculations for Arduino, ESP32, and ESP8266.",
   "keywords": [
     "hijri",
     "hijrah",
@@ -16,23 +16,20 @@
   "license": "MIT",
   "authors": [
     {
-      "name": "Andrisetianabrata",
+      "name": "Andri Setianabrata",
       "url": "https://github.com/Andrisetianabrata",
       "maintainer": true
-    },
-    {
-      "name": "Radhi Fadlillah",
-      "url": "https://github.com/hablullah",
-      "maintainer": false
     }
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/Andrisetianabrata/go-hijri-arduino.git"
+    "url": "https://github.com/Andrisetianabrata/IslamicTool.git"
   },
-  "homepage": "https://github.com/Andrisetianabrata/go-hijri-arduino",
+  "homepage": "https://github.com/Andrisetianabrata/IslamicTool",
   "headers": [
-    "GoHijri.h"
+    "IslamicTool.h",
+    "JavaneseCalendar.h",
+    "AdhanCalendar.h"
   ],
   "frameworks": "*",
   "platforms": "*",
@@ -40,7 +37,11 @@
     "exclude": [
       "test",
       "tools",
-      ".github"
+      ".github",
+      "platformio.ini",
+      "platformio-tiny.ini",
+      "platformio-javanese.ini",
+      "platformio-adhan.ini"
     ]
   }
 }

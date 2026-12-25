@@ -1,7 +1,9 @@
 MIT License
 
-Copyright (c) 2019 Radhi Fadlillah (original Go package)
-Copyright (c) 2026 Andrisetianabrata (C++ / Arduino port)
+Copyright (c) 2026 Andri Setianabrata (this C++ library and its ports/rewrites)
+Copyright (c) 2019 Radhi Fadlillah (original Go go-hijri package, Umm al-Qura table, test data)
+Copyright (c) 2019 KalenderJawa.Dev (original kalenderjawa/pustaka Javanese calendar formulas and data, including saptawara/pancawara)
+Copyright (c) 2016 Batoul Apps (original Adhan prayer-time calculations)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

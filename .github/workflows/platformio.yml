@@ -1,0 +1,55 @@
+name: PlatformIO AVR builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  platformio:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Build ATmega328P examples
+        run: pio run -e uno -e nanoatmega328
+
+      - name: Build ATtiny examples
+        run: pio run -c platformio-tiny.ini
+
+      - name: Build Javanese examples
+        run: |
+          pio run -c platformio-javanese.ini -e uno
+          pio run -c platformio-tiny.ini -e attiny85-javanese
+
+      - name: Build Adhan example
+        run: pio run -c platformio-adhan.ini -e uno
+
+      - name: Verify generated tables are reproducible
+        run: |
+          python3 tools/generate_umm_al_qura_table.py
+          python3 tools/generate_javanese_table.py
+          git diff --exit-code src/UmmAlQuraData.h src/JavaneseData.h
+
+      - name: Native tests
+        run: |
+          g++ -std=c++11 -O2 -Wall -Wextra -Werror -pedantic \
+            -I src src/IslamicTool.cpp test/native/test.cpp -o islamictool_test
+          ./islamictool_test
+          g++ -std=c++11 -O2 -Wall -Wextra -Werror -pedantic \
+            -I src src/IslamicTool.cpp test/native/test_javanese.cpp \
+            -o javanese_test
+          ./javanese_test
+          g++ -std=c++11 -O2 -Wall -Wextra -Werror -pedantic \
+            -I src src/IslamicTool.cpp test/native/test_adhan.cpp \
+            -o adhan_test
+          ./adhan_test

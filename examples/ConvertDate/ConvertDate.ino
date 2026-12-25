@@ -1,6 +1,8 @@
-#include <GoHijri.h>
+// Author: Andri Setianabrata. Hijri/Umm al-Qura conversions based on
+// go-hijri by Radhi Fadlillah (MIT). See README "Credits and authorship".
+#include <IslamicTool.h>
 
-using namespace gohijri;
+using namespace islamictool;
 
 void printTwoDigits(uint8_t value) {
   if (value < 10) {

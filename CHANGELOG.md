@@ -4,6 +4,90 @@ All notable changes to this library are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - 2026-12-25
+
+### Changed (breaking rename)
+
+- **Library renamed from GoHijri to IslamicTool.** Header
+  `GoHijri.h` → `IslamicTool.h`, namespace `gohijri` → `islamictool`,
+  macros `GOHIJRI_*` → `ISLAMICTOOL_*`, Arduino/Pio library name
+  `GoHijri` → `IslamicTool`, repository renamed accordingly.
+  Deprecated aliases kept for the macro switches:
+  `ISLAMICTOOL_NO_UMMALQURA`/`ISLAMICTOOL_NO_NAMES` still work, as do the
+  `GOHIJRI_HAS_JAVANESE`/`GOHIJRI_HAS_ADHAN` status macros.
+
+### Fixed
+
+- **AVR RAM overflow.** `UmmAlQuraData.h` defined `PROGMEM` as empty when
+  included before `<avr/pgmspace.h>`, so the 3482-byte Umm al-Qura table was
+  copied into RAM on AVR (Uno reported 3510 of 2048 RAM bytes used). The
+  platform pgmspace header is now included first, in both the data header
+  and `IslamicTool.cpp`.
+
+### Changed
+
+- Authorship updated: Andri Setianabrata is now the sole listed author and
+  maintainer in `library.json`/`library.properties`, the README header, and
+  the `LICENSE` copyright line. The original owners of each reused codebase
+  remain credited in `LICENSE`, the README Credits, and the top of each
+  module: Radhi Fadlillah (go-hijri), KalenderJawa.Dev (pustaka Jawa), and
+  Batoul Apps (Adhan).
+- Umm al-Qura table packed at 1 bit per lunation (29/30 days) plus a small
+  exception entry for the one 28-day lunation: 218 bytes instead of 3482.
+  `tools/generate_umm_al_qura_table.py` emits the packed form and verifies
+  the reconstruction inputs.
+- `isLeapYear()` uses one 32-bit mask per pattern instead of four 11-case
+  switches; `daysInGregorianMonth()` computes the 31/30 pattern instead of
+  a RAM table.
+- Month/weekday names are packed `PROGMEM` strings on AVR, copied into a
+  shared 14-byte buffer on return (AVR cannot dereference flash as RAM, so
+  the previous build returned flash pointers as `const char*`).
+- Optional build switches `ISLAMICTOOL_NO_UMMALQURA` and `ISLAMICTOOL_NO_NAMES`
+  drop the Umm al-Qura functions/table and the name functions for very
+  small boards.
+
+### Added
+
+- Optional Javanese calendar module (`src/JavaneseCalendar.h`), a rewritten
+  and optimized C++ port of
+  [pustaka-javanese-calendar](https://github.com/Andrisetianabrata/pustaka-javanese-calendar)
+  (MIT). It is header-only and opt-in: define `JAVANESE_CALENDAR` (1 or
+  true) before including it, otherwise the header is empty. Covers
+  1867–2106 Jawa (Asapon/Anenhing kurup, windu years, month-start
+  dinten/pasaran formulas packed into 96 bytes, per-day neptu/bobot) plus
+  Gregorian ↔ Javanese conversion derived from the per-kurup day count,
+  including the one-day kurup correction at 1987 AJ (30 Dulkijah 1986 AJ
+  is skipped). Regenerate the table with
+  `tools/generate_javanese_table.py`.
+- `examples/JavaneseDate` and a `platformio-javanese.ini` project, an
+  `attiny85-javanese` env in `platformio-tiny.ini`, and native tests
+  (`test/native/test_javanese.cpp`): upstream vectors, all month starts
+  cross-checked against the day count, and an exhaustive Gregorian
+  round trip over 1867–2106.
+- Optional Adhan prayer-times module (`src/AdhanCalendar.h`), a rewritten
+  and optimized C++ port of the C calculations in
+  [radcheb/Adhan](https://github.com/radcheb/Adhan/tree/master/C/adhan)
+  (MIT). Opt-in and header-only via `ADHAN_CALENDAR` (or `ADHAN`), value
+  1/true. No `time_t`/`mktime`/`localtime`: callers pass a Gregorian date,
+  coordinates and a timezone offset in minutes, and get seconds relative
+  to local midnight. All upstream calculation methods, madhab,
+  high-latitude rules and adjustments are preserved (including the
+  upstream Egyptian 20/18 angles); `float` math on AVR, `double`
+  elsewhere. Native tests reproduce the upstream vectors to the minute.
+- `examples/PrayerTimes` and a `platformio-adhan.ini` project.
+- `examples/ATtinyMinimal`: no-Serial example for ATtiny85/84 that blinks
+  the conversion result on the LED.
+- `platformio.ini` (Uno/Nano/ESP, `ConvertDate`) and
+  `platformio-tiny.ini` (ATtiny85/84, `ATtinyMinimal`, plus an
+  arithmetic-only `attiny85-arith` env) for PlatformIO development, and a
+  GitHub Actions job building them.
+
+Measured (PlatformIO, `-Os`): Uno `ConvertDate` 5564 B flash / 378 B RAM
+(was 7280 B flash / 3510 B RAM, i.e. over the 2 KB RAM limit); ATtiny85
+`ATtinyMinimal` 2402 B flash / 15 B RAM; ATtiny85 arithmetic-only 826 B
+flash / 9 B RAM. Conversion results are unchanged (native suite: 7 136 272
+checks, 0 failures).
+
 ## [1.0.1] - 2026-12-07
 
 Packaging only, no code change.

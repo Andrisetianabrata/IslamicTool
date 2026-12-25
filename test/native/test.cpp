@@ -1,11 +1,11 @@
-#include "GoHijri.h"
+#include "IslamicTool.h"
 
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <string>
 
-using namespace gohijri;
+using namespace islamictool;
 
 namespace {
 

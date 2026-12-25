@@ -1,13 +1,15 @@
-# GoHijri
+# IslamicTool
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Arduino Lint](https://github.com/Andrisetianabrata/go-hijri-arduino/actions/workflows/lint.yml/badge.svg)](https://github.com/Andrisetianabrata/go-hijri-arduino/actions/workflows/lint.yml)
-[![Compile examples](https://github.com/Andrisetianabrata/go-hijri-arduino/actions/workflows/compile.yml/badge.svg)](https://github.com/Andrisetianabrata/go-hijri-arduino/actions/workflows/compile.yml)
+[![Arduino Lint](https://github.com/Andrisetianabrata/IslamicTool/actions/workflows/lint.yml/badge.svg)](https://github.com/Andrisetianabrata/IslamicTool/actions/workflows/lint.yml)
+[![Compile examples](https://github.com/Andrisetianabrata/IslamicTool/actions/workflows/compile.yml/badge.svg)](https://github.com/Andrisetianabrata/IslamicTool/actions/workflows/compile.yml)
 
 Gregorian, arithmetic Hijri, and Umm al-Qura date conversion for Arduino, ESP32,
 and ESP8266.
 
-GoHijri is a C++ port of the Go package [**go-hijri**](https://github.com/hablullah/go-hijri)
+**Author and maintainer:** [Andri Setianabrata](https://github.com/Andrisetianabrata)
+
+IslamicTool is a C++ port of the Go package [**go-hijri**](https://github.com/hablullah/go-hijri)
 by Radhi Fadlillah. Same calendars, same conversions, but with plain integer
 Julian Day Number arithmetic instead of Go's `time` and `juliandays` packages, so
 it needs no clock and no standard library time support.
@@ -21,11 +23,16 @@ it needs no clock and no standard library time support.
 
 - Two calendars: arithmetic Hijri (four 30-year leap-year patterns) and Umm al-Qura.
 - Both directions: Gregorian to Hijri and Hijri to Gregorian.
-- No dynamic allocation, no global mutable state, no external dependencies.
+- No dynamic allocation, no external dependencies. The only mutable state is
+  a 14-byte name buffer on AVR (see below); everything else is `const`.
 - No `Arduino.h`, no `time.h`, no RTC requirement: pass the date fields yourself.
-- Umm al-Qura table stored as `uint16_t` offsets in `PROGMEM` on AVR and ESP8266,
-  read directly on ESP32 and other memory-mapped targets.
+- Umm al-Qura table packed at 1 bit per lunation (218 bytes) in `PROGMEM` on
+  AVR and ESP8266, read directly on ESP32 and other memory-mapped targets.
+  Fits ATtiny85 (8 KB flash / 512 B RAM) as well as ATmega328P.
 - Works as a plain C++11 library outside Arduino too.
+- Optional Javanese calendar module (`JavaneseCalendar.h`, 1867–2106 Jawa,
+  Gregorian conversion included), compiled only when `JAVANESE_CALENDAR`
+  is defined before including it.
 
 ## Supported calendars
 
@@ -47,44 +54,44 @@ Leap-year patterns for the arithmetic calendar:
 
 ### Arduino Library Manager
 
-GoHijri is registered with the Arduino Library Manager. Install it from
-**Sketch → Include Library → Manage Libraries…** by searching for `GoHijri`.
+IslamicTool is registered with the Arduino Library Manager. Install it from
+**Sketch → Include Library → Manage Libraries…** by searching for `IslamicTool`.
 If it does not show up yet, the indexer has not picked up the latest release;
 that usually takes under an hour and never more than a day.
 
 ### Manual install
 
 Download the latest release and extract it into your sketchbook `libraries`
-folder, so that you end up with `libraries/go-hijri-arduino/`, or clone it
+folder, so that you end up with `libraries/IslamicTool/`, or clone it
 directly:
 
 ```sh
 cd <sketchbook>/libraries
-git clone https://github.com/Andrisetianabrata/go-hijri-arduino.git
+git clone https://github.com/Andrisetianabrata/IslamicTool.git
 ```
 
 Restart the IDE afterwards.
 
 ### PlatformIO
 
-From the [PlatformIO Registry](https://registry.platformio.org/libraries/bratas/GoHijri):
+From the [PlatformIO Registry](https://registry.platformio.org/libraries/bratas/IslamicTool):
 
 ```ini
-lib_deps = bratas/GoHijri@^1.0.1
+lib_deps = bratas/IslamicTool@^2.0.0
 ```
 
 Or straight from this repository, which works without the registry:
 
 ```ini
-lib_deps = https://github.com/Andrisetianabrata/go-hijri-arduino.git
+lib_deps = https://github.com/Andrisetianabrata/IslamicTool.git
 ```
 
 ## Quick start
 
 ```cpp
-#include <GoHijri.h>
+#include <IslamicTool.h>
 
-using namespace gohijri;
+using namespace islamictool;
 
 void setup() {
   Serial.begin(115200);
@@ -148,7 +155,7 @@ DS3231 or another RTC, read the registers and fill `GregorianDate` directly.
 
 ## API
 
-All functions live in the `gohijri` namespace and return a `Status`.
+All functions live in the `islamictool` namespace and return a `Status`.
 
 ```cpp
 bool isGregorianDateValid(const GregorianDate& date);
@@ -188,8 +195,10 @@ struct UmmAlQuraDate { int32_t year; uint8_t month; uint8_t day; uint8_t weekday
 
 `hijriMonthName()` returns English names (`Muharram`, `Safar`, … `Zulhijah`) and
 an empty string for an invalid month. `weekdayName()` does the same for the
-weekday. Both return pointers to constant strings in flash on AVR, so do not
-free them.
+weekday. Do not free the returned pointers. On AVR they point into a shared
+buffer in RAM (the names themselves stay in `PROGMEM`), so consume each
+result before calling either function again; on other platforms they point
+to string literals.
 
 ## Behaviour
 
@@ -202,17 +211,184 @@ free them.
 
 ## Memory and code size
 
-- The Umm al-Qura table is 1741 entries of `uint16_t` offsets from `28607`:
-  3482 bytes of flash, about 3.4 KB.
-- On AVR and ESP8266 the table lives in flash and is read with `pgm_read_word`.
-  On ESP32 and other memory-mapped targets it is read directly, with no `memcpy`
-  into RAM.
-- No heap use at all. The only mutable state is what you pass in.
-- On x86-64 with `-Os`, the whole translation unit is about 5.9 KB of `.text`.
-  AVR and ESP32 builds will differ; the table dominates.
+- The Umm al-Qura table is packed at **1 bit per lunation**: every lunation
+  is 29 or 30 days, so one bit says which. Lunation starts are rebuilt by
+  summing the lengths from the first lunation (`28607`), and the single
+  28-day lunation in the upstream data is stored as a tiny exception entry.
+  Total: **218 bytes** of flash instead of 3482 bytes of `uint16_t` offsets.
+- On AVR and ESP8266 the packed table lives in `PROGMEM` and is read with
+  `pgm_read_byte` / `pgm_read_word`. On ESP32 and other memory-mapped
+  targets it is read directly, with no `memcpy` into RAM.
+- Month and weekday names are packed strings in `PROGMEM` on AVR. AVR code
+  cannot dereference flash as RAM, so `hijriMonthName()` / `weekdayName()`
+  copy the selected name into a shared 14-byte buffer on AVR: use each
+  result before calling again (printing one at a time with `Serial.print()`
+  is fine). On other platforms they return a pointer to string literals.
+- No heap use at all. Unused functions (and the table, when no Umm al-Qura
+  function is called) are removed by the linker.
 
-The header-only `UmmAlQuraData.h` is generated, so treat it as a build artifact
-and do not edit it by hand.
+Measured with PlatformIO (`-Os`, framework Arduino), examples as shipped:
+
+| Board | Example | Flash | RAM |
+| --- | --- | --- | --- |
+| Arduino Uno (ATmega328P) | `ConvertDate` (Serial, both calendars, names) | 5564 / 32256 B | 378 / 2048 B |
+| Arduino Nano (ATmega328P) | `ConvertDate` | 5564 / 30720 B | 378 / 2048 B |
+| ATtiny85 | `ATtinyMinimal` (both calendars, no Serial) | 2402 / 8192 B | 15 / 512 B |
+| ATtiny84 | `ATtinyMinimal` | 2400 / 8192 B | 15 / 512 B |
+| ATtiny85 | `ATtinyMinimal`, arithmetic only (`-DISLAMICTOOL_NO_UMMALQURA -DISLAMICTOOL_NO_NAMES`) | 826 / 8192 B | 9 / 512 B |
+
+### ATtiny notes
+
+- ATtiny85/84 have no hardware serial and no `Serial` object in most cores,
+  so use [`examples/ATtinyMinimal`](examples/ATtinyMinimal/ATtinyMinimal.ino),
+  which reports the result by blinking the LED instead of printing.
+- For the smallest build, define `ISLAMICTOOL_NO_UMMALQURA` (drops the Umm
+  al-Qura functions and table) and/or `ISLAMICTOOL_NO_NAMES` (drops the name
+  functions) in your **build flags** — PlatformIO `build_flags`, or
+  `arduino-cli compile --build-property
+  compiler.cpp.extra_flags=-DISLAMICTOOL_NO_UMMALQURA`. Defining them only in
+  the sketch does not reach the library when compiled from the Arduino IDE.
+- ATtiny13 (1 KB flash) is below the smallest measured build and is not
+  supported in practice.
+
+### PlatformIO development
+
+This repository is its own PlatformIO project; the library is pulled in
+from the same checkout with `lib_deps = symlink://.`, so edits to `src/`
+apply immediately. [PlatformIO Core](https://platformio.org/install) is the
+only requirement.
+
+```sh
+pio run                                   # Uno + Nano ATmega328P (ConvertDate)
+pio run -e uno -t upload                  # flash an Uno
+pio run -c platformio-tiny.ini            # ATtiny85 + ATtiny84 (ATtinyMinimal)
+pio run -c platformio-tiny.ini -e attiny85-arith   # arithmetic-only ATtiny85
+pio run -c platformio-javanese.ini -e uno         # Javanese example (Uno)
+pio run -e esp32dev                       # ESP32 regression build (downloads platform)
+```
+
+The config files exist because PlatformIO only allows `src_dir` in the
+`[platformio]` section: `platformio.ini` builds `examples/ConvertDate` for
+ATmega328P/ESP boards, `platformio-tiny.ini` builds
+`examples/ATtinyMinimal` for ATtiny boards, and `platformio-javanese.ini`
+builds `examples/JavaneseDate`.
+
+The header-only `UmmAlQuraData.h` and `JavaneseData.h` are generated, so
+treat them as build artifacts and do not edit them by hand.
+
+## Javanese calendar (optional)
+
+A C++ rewrite of the *kalender jawa abadi* calculations in
+[pustaka-javanese-calendar](https://github.com/Andrisetianabrata/pustaka-javanese-calendar)
+(MIT) lives in `src/JavaneseCalendar.h`, optimized the same way as the rest
+of this library: no heap, no string-keyed maps, and the 12 months × 8 windu
+years of month-start formulas packed into **96 bytes** of flash.
+
+The module is **opt-in** and header-only, so a preprocessor define in your
+sketch is enough to include or exclude it — on Arduino IDE and PlatformIO
+alike:
+
+```cpp
+#define JAVANESE_CALENDAR 1   // or: true
+#include <JavaneseCalendar.h>
+```
+
+Accepted values: `1` and `true` enable the module; `0` and `false` (or not
+defining it at all) leave the header empty except for the
+`ISLAMICTOOL_HAS_JAVANESE` macro (`1`/`0`), so `#include <JavaneseCalendar.h>`
+everywhere costs nothing while the feature is off. With PlatformIO,
+`build_flags = -DJAVANESE_CALENDAR=1` does the same job project-wide.
+Unused, its 96-byte table never reaches the firmware.
+
+API (`islamictool::javanese` namespace, years **1867–2106 Jawa**):
+
+```cpp
+bool isJavaneseDateValid(const JavaneseDate& date);
+Status javaneseYearInfo(int32_t year, JavaneseYearInfo& result);
+uint16_t daysInJavaneseYear(int32_t year);    // 0 when out of range
+uint8_t daysInJavaneseMonth(int32_t year, uint8_t month);
+
+Status createJavaneseDate(const GregorianDate& date, JavaneseDate& result);
+Status javaneseToGregorian(const JavaneseDate& date, GregorianDate& result);
+
+Status firstDayInfo(int32_t year, uint8_t month, JavaneseDayInfo& result);
+Status javaneseDayInfo(const JavaneseDate& date, JavaneseDayInfo& result);
+
+const char* javaneseMonthName(uint8_t month);  // mukarom..dulkijah
+const char* javaneseYearName(uint8_t year);    // alip..jimakir (windu 1..8)
+const char* dintenName(uint8_t dinten);        // senen..akad (1..7)
+const char* pasaranName(uint8_t pasaran);      // legi..kliwon (1..5)
+```
+
+- Two kurup eras: **Asapon** 1867–1986 (anchor Alip Selasa Pon) and
+  **Anenhing** 1987–2106 (anchor Alip Senen Pahing).
+- `JavaneseDayInfo` carries the day's dinten, pasaran, pasaran neptu and
+  dinten bobot, plus the same weekday as `islamictool::Weekday`.
+- Gregorian conversion counts days from 1 Mukarom 1867 AJ
+  (= 24 March 1936) per kurup segment. At the kurup change one day is
+  dropped — **30 Dulkijah 1986 AJ does not occur**, `javaneseToGregorian()`
+  rejects it — so 1 Mukarom 1987 AJ is 26 August 2052. The resulting
+  month-start weekdays/pasarans match all 2880 upstream formulas (verified
+  exhaustively in `test/native/test_javanese.cpp`).
+- Measured: Uno `JavaneseDate` example 4366 B flash / 340 B RAM;
+  ATtiny85 with Javanese enabled (`attiny85-javanese` env) 2908 B flash /
+  15 B RAM, versus 2402 B with it disabled.
+- The name functions follow `ISLAMICTOOL_NO_NAMES` and, on AVR, return a
+  shared-buffer copy like the Hijri names.
+
+## Prayer times (optional)
+
+A C++ rewrite of the Adhan C calculations
+([radcheb/Adhan](https://github.com/radcheb/Adhan/tree/master/C/adhan), MIT,
+Batoul Apps) lives in `src/AdhanCalendar.h`, optimized for AVR: no
+`time_t`/`mktime`/`localtime`, `float` arithmetic on AVR (double
+elsewhere), no `pow()`, and day counts kept as integers instead of a
+large float Julian Day. It is likewise opt-in and header-only:
+
+```cpp
+#define ADHAN_CALENDAR 1   // or: true   (the shorter ADHAN also works)
+#include <AdhanCalendar.h>
+```
+
+Without the define the header is empty except for `ISLAMICTOOL_HAS_ADHAN`
+(1/0), so including it everywhere costs nothing while off. Calculation
+methods (MWL, Egyptian, Karachi, Umm Al-Qura, Gulf, Moonsighting
+Committee, North America, Kuwait, Qatar and custom), madhab
+(Shafi/Hanafi), high-latitude rules and per-prayer adjustments follow
+the upstream C code and its parameter table exactly — including its
+Egyptian angles of 20/18 from the code and tests, not the 19.5/17.5 in
+its header comment.
+
+```cpp
+CalculationParameters params = parametersForMethod(ADHAN_MUSLIM_WORLD_LEAGUE);
+// or: customParameters(fajrAngle, ishaAngle),
+//     customParametersWithInterval(fajrAngle, ishaIntervalMinutes)
+params.madhab = ADHAN_HANAFI;
+params.adjustments.isha = 2;  // minutes
+
+PrayerTimes times;
+Status status = createPrayerTimes(today, Coordinates{-6.2088f, 106.8456f},
+                                  params, /*UTC offset minutes*/ 420, times);
+Prayer current = currentPrayer(times, secondsOfDayNow);
+Prayer next = nextPrayer(times, secondsOfDayNow);
+```
+
+- Results are **seconds relative to local midnight** of the given date.
+  The timezone offset is explicit (DST is the caller's responsibility,
+  as upstream delegates it to the system timezone); when the offset
+  moves a prayer across midnight the value goes negative or past
+  86400, with the order fajr < … < isha preserved — wrap modulo 86400
+  for clock display.
+- Supported Gregorian years 1600–2400. Polar day/night (sunrise or
+  sunset undefined) returns `STATUS_OUT_OF_RANGE` with a zeroed result,
+  mirroring upstream returning all-zero times.
+- Measured: Uno `PrayerTimes` example 11030 B flash / 334 B RAM
+  (trig dominates); an ATtiny85 sketch doing nothing but Adhan fits at
+  8108 / 8192 B flash (99%) with 17 B RAM — practically alone, so
+  combined-calendar sketches should target ATmega328P or better.
+- Native results match the upstream test vectors to the minute
+  (`test/native/test_adhan.cpp`); on AVR (single precision) the Jakarta
+  example matches the native double result to the minute in simavr.
 
 ## Differences from the Go package
 
@@ -220,14 +396,14 @@ The conversions match the Go implementation for 51 383 consecutive dates
 (1937-03-14 through 2077-11-16). Three bugs were fixed while porting:
 
 1. **Weekday.** The Go code built a 1-based weekday and cast it straight to
-   `time.Weekday`, which shifted every weekday by one day. GoHijri returns
+   `time.Weekday`, which shifted every weekday by one day. IslamicTool returns
    0 = Sunday, matching `struct tm`.
 2. **Day before the epoch.** The Go code returned Hijri year 0 for
-   15 July 622, the day before 1 Muharram 1 H. GoHijri rejects it with
+   15 July 622, the day before 1 Muharram 1 H. IslamicTool rejects it with
    `STATUS_BEFORE_HIJRI`.
 3. **Habash al-Hasib year 30.** The documented pattern marks year 30 of the
    30-year cycle as leap, but `year % 30` turns it into 0, so the Go `case 30`
-   was unreachable. GoHijri treats 0 as the leap year.
+   was unreachable. IslamicTool treats 0 as the leap year.
 
 ## Verification
 
@@ -237,8 +413,8 @@ harness that checks them plus exhaustive round trips:
 
 ```sh
 g++ -std=c++11 -O2 -Wall -Wextra -Werror -pedantic \
-  -I src src/GoHijri.cpp test/native/test.cpp -o gohijri_test
-./gohijri_test
+  -I src src/IslamicTool.cpp test/native/test.cpp -o islamictool_test
+./islamictool_test
 ```
 
 Expected output:
@@ -286,14 +462,30 @@ The Library Manager indexer picks up annotated tags, so a release is:
 3. Commit, then `git tag 1.0.0 && git push origin main --tags`.
 4. Optionally create a GitHub release from that tag.
 
-## Credits
+## Credits and authorship
 
-- [Radhi Fadlillah](https://github.com/hablullah) for
-  [go-hijri](https://github.com/hablullah/go-hijri), the original Go
-  implementation, its Umm al-Qura table, and its test data.
+- **[Andri Setianabrata](https://github.com/Andrisetianabrata)** — author and
+  maintainer of this C++ library: the IslamicTool port itself and the rewritten
+  Javanese and Adhan modules, plus the Arduino/PlatformIO packaging and the
+  AVR optimizations.
+- **Hijri / Umm al-Qura module** (`IslamicTool.h`, `IslamicTool.cpp`,
+  `UmmAlQuraData.h`): based on the original Go implementation
+  [go-hijri](https://github.com/hablullah/go-hijri) by
+  **[Radhi Fadlillah](https://github.com/hablullah)** (MIT), whose conversion
+  logic, Umm al-Qura table, and test data are reused here.
+- **Javanese module** (`JavaneseCalendar.h`, `JavaneseData.h`): based on
+  [kalenderjawa/pustaka](https://github.com/kalenderjawa/pustaka) by
+  **KalenderJawa.Dev** (MIT, including the `@kalenderjawa/saptawara` and
+  `@kalenderjawa/pancawara` data), via the
+  [Andrisetianabrata/pustaka-javanese-calendar](https://github.com/Andrisetianabrata/pustaka-javanese-calendar)
+  fork.
+- **Prayer-times module** (`AdhanCalendar.h`): based on the original Adhan
+  calculations by **[Batoul Apps](https://github.com/batoulapps/Adhan)**
+  (MIT), via the [radcheb/Adhan](https://github.com/radcheb/Adhan) fork.
 - The Umm al-Qura dates follow the Saudi announced calendar; the arithmetic
   calendar follows the 30-year cycle rules described above.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE), which carries the copyright notices of
+Andri Setianabrata and of each original owner credited above.

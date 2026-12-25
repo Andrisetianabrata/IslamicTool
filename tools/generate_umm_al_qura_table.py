@@ -55,46 +55,100 @@ def parse_values(source):
     return values
 
 
+def pack_lengths(values):
+    """Pack lunation lengths into 1 bit per lunation plus rare exceptions.
+
+    Almost every lunation is 29 or 30 days, so one bit (30 = 1) describes
+    most of the table. Lunations of any other length (there is one 28-day
+    lunation in the upstream data) go into a small exception table:
+    (index, days) pairs. ``values`` includes a final sentinel start, so
+    there are ``len(values) - 1`` lengths to pack.
+    """
+    lengths = [b - a for a, b in zip(values, values[1:])]
+    bits = bytearray((len(lengths) + 7) // 8)
+    exceptions = []
+    for i, length in enumerate(lengths):
+        if length == 30:
+            bits[i >> 3] |= 1 << (i & 7)
+        elif length != 29:
+            exceptions.append((i, length))
+    if len(exceptions) > 16:
+        raise SystemExit(
+            f"too many non-29/30 lunations ({len(exceptions)}); "
+            "the 1-bit encoding needs revisiting"
+        )
+    return bits, exceptions
+
+
 def render(values):
     base = values[0]
+    bits, exceptions = pack_lengths(values)
+    lunations = len(values) - 1  # lengths exclude the final sentinel start
     lines = [
-        "// Generated from ummalqura.go in hablullah/go-hijri. Do not edit by hand.",
+        "// Generated from ummalqura.go in hablullah/go-hijri by Radhi Fadlillah (MIT).",
+        "// Table owner: Radhi Fadlillah. Part of IslamicTool by Andri Setianabrata.",
+        "// Do not edit by hand.",
         "// Regenerate with tools/generate_umm_al_qura_table.py.",
-        "#ifndef GOHIJRI_UMMALQURA_DATA_H",
-        "#define GOHIJRI_UMMALQURA_DATA_H",
+        "#ifndef ISLAMICTOOL_UMMALQURA_DATA_H",
+        "#define ISLAMICTOOL_UMMALQURA_DATA_H",
         "",
         "#include <stdint.h>",
         "#include <stddef.h>",
+        "",
+        "// PROGMEM must come from the platform header, not the fallback below:",
+        "// defining it empty here would put the table in RAM on AVR.",
+        "#if defined(__AVR__)",
+        "#include <avr/pgmspace.h>",
+        "#elif defined(ESP8266)",
+        "#include <pgmspace.h>",
+        "#endif",
         "",
         "#ifndef PROGMEM",
         "#define PROGMEM",
         "#endif",
         "",
-        "namespace gohijri {",
+        "namespace islamictool {",
         "namespace detail {",
         "",
-        "// Start of each Umm al-Qura lunation as Modified Chronological Julian Day Number.",
-        "// Stored as uint16_t offsets from kUmmAlQuraLunationBase to keep the",
-        f"// table at about {EXPECTED_COUNT * 2 / 1024:.1f} KB instead of twice that.",
+        "// Start of the first Umm al-Qura lunation as Modified Chronological",
+        "// Julian Day Number. Every later start is this base plus the summed",
+        "// lengths of the lunations before it, so only lengths are stored.",
         f"static const int32_t kUmmAlQuraLunationBase = {base};",
-        "static const uint16_t kUmmAlQuraLunationOffsets[] PROGMEM = {",
+        "",
+        f"// Number of lunation starts in the upstream table, including the",
+        f"// final sentinel start after the last lunation ({lunations} lengths).",
+        f"static const size_t kUmmAlQuraLunationCount = {len(values)};",
+        "",
+        "// One bit per lunation, least-significant bit first: 1 = 30 days,",
+        f"// 0 = 29 days. exceptions below override individual lunations.",
+        "// At 1 bit per lunation the whole table is "
+        f"{len(bits)} bytes instead of {len(values) * 2} bytes "
+        f"({len(values)} uint16_t offsets).",
+        "static const uint8_t kUmmAlQuraDays30Bits[] PROGMEM = {",
     ]
 
-    for i in range(0, len(values), 10):
-        chunk = values[i:i + 10]
-        lines.append("    " + ", ".join(f"{v - base}U" for v in chunk) + ",")
+    for i in range(0, len(bits), 16):
+        chunk = bits[i:i + 16]
+        lines.append("    " + ", ".join(f"0x{b:02X}" for b in chunk) + ",")
 
     lines.extend(
         [
             "};",
             "",
-            "static const size_t kUmmAlQuraLunationCount =",
-            "    sizeof(kUmmAlQuraLunationOffsets) / sizeof(kUmmAlQuraLunationOffsets[0]);",
+            "// Lunations whose length is neither 29 nor 30 days, as",
+            "// (lunation index, length in days) pairs.",
+            f"static const size_t kUmmAlQuraExceptionCount = {len(exceptions)};",
+            "static const uint16_t kUmmAlQuraExceptionIndex[] PROGMEM = {"
+            + (", ".join(f"{i}U" for i, _ in exceptions) if exceptions else "0U")
+            + "};",
+            "static const uint8_t kUmmAlQuraExceptionDays[] PROGMEM = {"
+            + (", ".join(f"{d}U" for _, d in exceptions) if exceptions else "0U")
+            + "};",
             "",
             "}  // namespace detail",
-            "}  // namespace gohijri",
+            "}  // namespace islamictool",
             "",
-            "#endif  // GOHIJRI_UMMALQURA_DATA_H",
+            "#endif  // ISLAMICTOOL_UMMALQURA_DATA_H",
             "",
         ]
     )
