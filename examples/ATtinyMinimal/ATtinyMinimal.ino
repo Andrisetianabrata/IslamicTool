@@ -1,15 +1,7 @@
-// Author: Andri Setianabrata.
-// Minimal example for ATtiny85/ATtiny84-class boards:
-// no Serial (ATtiny85 has no hardware UART) and no month/weekday names,
-// so the sketch stays small enough for 8 KB flash / 512 B RAM. The
-// conversion result is shown by blinking the LED: once per Hijri month,
-// then once per weekday (Sunday = 1 blink ... Saturday = 7 blinks).
-
+// Author: Andri Setianabrata. Minimal ATtiny85/84 example: no Serial,
+// result blinked on the LED (once per month, then per weekday).
 #include <IslamicTool.h>
-// Optional Javanese module: empty unless JAVANESE_CALENDAR is defined
-// (e.g. PlatformIO build_flags = -DJAVANESE_CALENDAR=1, see the
-// attiny85-javanese env in platformio-tiny.ini).
-#include <JavaneseCalendar.h>
+#include <JavaneseCalendar.h>  // Empty unless JAVANESE_CALENDAR is defined.
 
 using namespace islamictool;
 

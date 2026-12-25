@@ -1,72 +1,47 @@
-// Prayer times (jadwal sholat) example (Uno / ESP32 / ESP8266).
+// Prayer times (jadwal sholat) example.
 // Author: Andri Setianabrata. Based on Adhan by Batoul Apps (MIT).
-// See README "Credits and authorship".
-//
-// The Adhan module is opt-in: define ADHAN_CALENDAR before including
-// <AdhanCalendar.h>. Without the define the header is empty and this
-// sketch would not compile its prayer-time calls. With PlatformIO you
-// can also pass -DADHAN_CALENDAR=1 via build_flags (see
-// platformio-adhan.ini).
 
-#define ADHAN_CALENDAR 1
-
-#include <IslamicTool.h>
+#define ADHAN_CALENDAR 1  // Enable the Adhan module (opt-in).
 #include <AdhanCalendar.h>
 
 using namespace islamictool;
 using namespace islamictool::adhan;
 
+// Print seconds-from-midnight as HH:MM.
 void printTime(const char* label, int32_t seconds) {
-  // Prayer seconds are relative to local midnight and can fall outside
-  // [0, 86400) when the timezone offset moves them across midnight;
-  // wrap for clock display.
-  int32_t wrapped = seconds % 86400;
-  if (wrapped < 0) {
-    wrapped += 86400;
-  }
+  const int32_t s = ((seconds % 86400) + 86400) % 86400;
+  const int32_t hours = s / 3600;
+  const int32_t minutes = (s % 3600) / 60;
+
   Serial.print(label);
   Serial.print(": ");
-  if (wrapped / 3600 < 10) {
-    Serial.print('0');
-  }
-  Serial.print(wrapped / 3600);
+  if (hours < 10) Serial.print('0');
+  Serial.print(hours);
   Serial.print(':');
-  int32_t minutes = (wrapped % 3600) / 60;
-  if (minutes < 10) {
-    Serial.print('0');
-  }
-  Serial.print(minutes);
-  Serial.println();
+  if (minutes < 10) Serial.print('0');
+  Serial.println(minutes);
 }
 
 void setup() {
   Serial.begin(115200);
   delay(200);
 
-  // Jakarta, Indonesia. Replace with your RTC/GPS date and coordinates.
-  Coordinates jakarta = {-6.2088f, 106.8456f};
   GregorianDate today = {2026, 12, 7};
-
-  // Custom angles commonly used in Indonesia (Fajr 20, Isha 18), Shafi
-  // madhab (the default), WIB timezone offset UTC+7 = 420 minutes.
+  Coordinates jakarta = {-6.2088f, 106.8456f};
+  // Fajr angle 20 degrees, Isha angle 18 degrees.
   CalculationParameters params = customParameters(20, 18);
 
   PrayerTimes times;
+  // Timezone offset: WIB is UTC+7, i.e. 420 minutes.
   if (createPrayerTimes(today, jakarta, params, 420, times) == STATUS_OK) {
-    printTime("Fajr   ", times.fajr);
+    printTime("Fajr", times.fajr);
     printTime("Sunrise", times.sunrise);
-    printTime("Dhuhr  ", times.dhuhr);
-    printTime("Asr    ", times.asr);
+    printTime("Dhuhr", times.dhuhr);
+    printTime("Asr", times.asr);
     printTime("Maghrib", times.maghrib);
-    printTime("Isha   ", times.isha);
-
-    // Prayer in effect at 12:00 local time (43200 seconds; note 12 * 3600
-    // would overflow AVR's 16-bit int).
-    Prayer current = currentPrayer(times, 12L * 3600L);
-    Serial.print("At 12:00 current prayer index: ");
-    Serial.println((int)current);
+    printTime("Isha", times.isha);
   } else {
-    Serial.println("Prayer times: could not be computed for this date/location");
+    Serial.println("Failed to compute prayer times");
   }
 }
 
