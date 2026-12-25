@@ -97,7 +97,7 @@ uint8_t daysInHijriMonth(int32_t year, uint8_t month,
   return days;
 }
 
-int32_t gregorianToJdn(const GregorianDate& date) {
+int32_t gregorianToJdnImpl(const GregorianDate& date) {
   const int32_t a = (14 - date.month) / 12;
   const int32_t y = date.year + 4800 - a;
   const int32_t m = date.month + 12 * a - 3;
@@ -115,7 +115,7 @@ int32_t gregorianToJdn(const GregorianDate& date) {
   return date.day + (153 * m + 2) / 5 + 365 * y + y / 4 - 32083;
 }
 
-GregorianDate jdnToGregorian(int32_t jdn) {
+GregorianDate jdnToGregorianImpl(int32_t jdn) {
   int32_t b = 0;
   int32_t c = 0;
 
@@ -221,6 +221,14 @@ const char* copyPgmName(const char* table, uint8_t skip) {
 
 }  // namespace
 
+int32_t gregorianToJdn(const GregorianDate& date) {
+  return gregorianToJdnImpl(date);
+}
+
+GregorianDate jdnToGregorian(int32_t jdn) {
+  return jdnToGregorianImpl(jdn);
+}
+
 bool isGregorianDateValid(const GregorianDate& date) {
   if (date.year < -4712 || date.month < 1 || date.month > 12 || date.day < 1) {
     return false;
@@ -271,7 +279,7 @@ Status createHijriDate(const GregorianDate& date, HijriDate& result,
     return STATUS_INVALID_DATE;
   }
 
-  const int32_t jdn = gregorianToJdn(date);
+  const int32_t jdn = gregorianToJdnImpl(date);
   int32_t islamicDays = jdn - kHijriJdnOffset;
   if (islamicDays <= 0) {
     // 1 Muharram 1 H is the first valid day. The Go source allowed the
@@ -343,7 +351,7 @@ Status createUmmAlQuraDate(const GregorianDate& date,
     return STATUS_OUTSIDE_UMM_AL_QURA;
   }
 
-  const int32_t jdn = gregorianToJdn(date);
+  const int32_t jdn = gregorianToJdnImpl(date);
   const int32_t mcjdn = jdn - kUmmAlQuraEpochJdn;
 
   // Walk the packed lengths once, accumulating lunation starts, until
@@ -405,7 +413,7 @@ Status hijriToGregorian(const HijriDate& date, GregorianDate& result) {
   passedDays += date.day;
 
   const int32_t jdn = kHijriJdnOffset + passedDays;
-  result = jdnToGregorian(jdn);
+  result = jdnToGregorianImpl(jdn);
   return STATUS_OK;
 }
 
@@ -424,7 +432,7 @@ Status ummAlQuraToGregorian(const UmmAlQuraDate& date,
   const int32_t mcjdn = date.day - 1 + start;
   const int32_t jdn = mcjdn + kUmmAlQuraEpochJdn;
 
-  result = jdnToGregorian(jdn);
+  result = jdnToGregorianImpl(jdn);
   return STATUS_OK;
 }
 #endif  // ISLAMICTOOL_NO_UMMALQURA

@@ -251,30 +251,8 @@ inline int32_t javaneseToJdn(const JavaneseDate& date) {
          daysBeforeMonth(date.year, date.month) + date.day - 1;
 }
 
-// Gregorian <-> JDN conversions. Same formulas as the anonymous-namespace
-// helpers in IslamicTool.cpp (duplicated because this module is header-only).
-inline int32_t gregorianToJdn(const GregorianDate& date) {
-  const int32_t a = (14 - date.month) / 12;
-  const int32_t y = date.year + 4800 - a;
-  const int32_t m = date.month + 12 * a - 3;
-  return date.day + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 +
-         y / 400 - 32045;
-}
-
-inline GregorianDate jdnToGregorian(int32_t jdn) {
-  const int32_t a = jdn + 32044;
-  const int32_t b = (4 * a + 3) / 146097;
-  const int32_t c = a - (146097 * b) / 4;
-  const int32_t d = (4 * c + 3) / 1461;
-  const int32_t e = c - (1461 * d) / 4;
-  const int32_t m = (5 * e + 2) / 153;
-
-  GregorianDate result;
-  result.day = (uint8_t)(e - (153 * m + 2) / 5 + 1);
-  result.month = (uint8_t)(m + 3 - 12 * (m / 10));
-  result.year = 100 * b + d - 4800 + m / 10;
-  return result;
-}
+// Gregorian <-> JDN conversions come from islamictool (shared, see
+// IslamicTool.h) so the formulas exist only once.
 
 inline void fillDayInfo(JavaneseDayInfo& info, uint8_t dinten,
                         uint8_t pasaran) {
@@ -370,7 +348,7 @@ inline Status createJavaneseDate(const GregorianDate& date,
     return STATUS_INVALID_DATE;
   }
 
-  const int32_t jdn = detail::gregorianToJdn(date);
+  const int32_t jdn = gregorianToJdn(date);
   if (jdn < detail::kAsaponEpochJdn || jdn > detail::kLastJdn) {
     return STATUS_OUT_OF_RANGE;
   }
@@ -417,7 +395,7 @@ inline Status javaneseToGregorian(const JavaneseDate& date,
   if (date.year == 1986 && date.month == 12 && date.day == 30) {
     return STATUS_INVALID_DATE;
   }
-  result = detail::jdnToGregorian(detail::javaneseToJdn(date));
+  result = jdnToGregorian(detail::javaneseToJdn(date));
   return STATUS_OK;
 }
 

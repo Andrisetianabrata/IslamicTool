@@ -227,21 +227,31 @@ inline Real meanSolarAnomaly(Real t) {
 
 inline Real solarEquationOfTheCenter(Real t, Real anomalyDegrees) {
   const Real m = toRadians(anomalyDegrees);
+  // sin(2m) and sin(3m) from sin(m)/cos(m) instead of three sin() calls.
+  const Real sinM = sin(m);
+  const Real cosM = cos(m);
   const Real term1 =
-      (Real(1.914602) - Real(0.004817) * t - Real(0.000014) * t * t) *
-      sin(m);
-  const Real term2 = (Real(0.019993) - Real(0.000101) * t) * sin(2 * m);
-  const Real term3 = Real(0.000289) * sin(3 * m);
+      (Real(1.914602) - Real(0.004817) * t - Real(0.000014) * t * t) * sinM;
+  const Real term2 =
+      (Real(0.019993) - Real(0.000101) * t) * (Real(2) * sinM * cosM);
+  const Real term3 = Real(0.000289) * (sinM * (Real(3) - Real(4) * sinM * sinM));
   return term1 + term2 + term3;
 }
 
 inline Real apparentSolarLongitude(Real t, Real meanLongitude) {
   const Real longitude =
       meanLongitude + solarEquationOfTheCenter(t, meanSolarAnomaly(t));
+#if defined(__AVR__)
+  // shortcut: the -0.00478*sin(omega) aberration term (< ~1s of time) is
+  // skipped on AVR with the nutation terms above; restore when flash
+  // budget allows.
+  return normalizeAngle(longitude - Real(0.00569));
+#else
   const Real omega = Real(125.04) - Real(1934.136) * t;
   const Real lambda =
       longitude - Real(0.00569) - Real(0.00478) * sin(toRadians(omega));
   return normalizeAngle(lambda);
+#endif
 }
 
 inline Real ascendingLunarNodeLongitude(Real t) {
@@ -269,30 +279,27 @@ inline Real meanSiderealTime(Real daysSinceJ2000, Real t) {
   return normalizeAngle(theta);
 }
 
-inline Real nutationInLongitude(Real t, Real l0, Real lp, Real omega) {
-  (void)t;
-  return (-Real(17.2) / Real(3600)) * sin(toRadians(omega)) -
-         (Real(1.32) / Real(3600)) * sin(2 * toRadians(l0)) -
-         (Real(0.23) / Real(3600)) * sin(2 * toRadians(lp)) +
-         (Real(0.21) / Real(3600)) * sin(2 * toRadians(omega));
-}
+// Nutation in longitude/obliquity, computed together so each angle's
+// sin/cos is evaluated once and the double-angle terms are derived.
+// (Upstream equations from Astronomical Algorithms page 144.)
+inline void nutations(Real l0, Real lp, Real omega, Real& deltaPsi,
+                      Real& deltaEpsilon) {
+  const Real sinOmega = sin(toRadians(omega));
+  const Real cosOmega = cos(toRadians(omega));
+  const Real sinL0 = sin(toRadians(l0));
+  const Real cosL0 = cos(toRadians(l0));
+  const Real sinLp = sin(toRadians(lp));
+  const Real cosLp = cos(toRadians(lp));
 
-inline Real nutationInObliquity(Real t, Real l0, Real lp, Real omega) {
-  (void)t;
-  return (Real(9.2) / Real(3600)) * cos(toRadians(omega)) +
-         (Real(0.57) / Real(3600)) * cos(2 * toRadians(l0)) +
-         (Real(0.10) / Real(3600)) * cos(2 * toRadians(lp)) -
-         (Real(0.09) / Real(3600)) * cos(2 * toRadians(omega));
-}
-
-inline Real altitudeOfCelestialBody(Real latitude, Real declination,
-                                    Real hourAngleDegrees) {
-  const Real term1 =
-      sin(toRadians(latitude)) * sin(toRadians(declination));
-  const Real term2 = cos(toRadians(latitude)) *
-                     cos(toRadians(declination)) *
-                     cos(toRadians(hourAngleDegrees));
-  return toDegrees(asin((Real)clampToUnit(term1 + term2)));
+  deltaPsi = (-Real(17.2) / Real(3600)) * sinOmega -
+             (Real(1.32) / Real(3600)) * (Real(2) * sinL0 * cosL0) -
+             (Real(0.23) / Real(3600)) * (Real(2) * sinLp * cosLp) +
+             (Real(0.21) / Real(3600)) * (Real(2) * sinOmega * cosOmega);
+  deltaEpsilon = (Real(9.2) / Real(3600)) * cosOmega +
+                 (Real(0.57) / Real(3600)) * (cosL0 * cosL0 - sinL0 * sinL0) +
+                 (Real(0.10) / Real(3600)) * (cosLp * cosLp - sinLp * sinLp) -
+                 (Real(0.09) / Real(3600)) *
+                     (cosOmega * cosOmega - sinOmega * sinOmega);
 }
 
 struct SolarCoordinates {
@@ -304,24 +311,42 @@ struct SolarCoordinates {
 inline SolarCoordinates solarCoordinates(Real daysSinceJ2000) {
   const Real t = daysSinceJ2000 / Real(36525);
   const Real l0 = meanSolarLongitude(t);
-  const Real lp = meanLunarLongitude(t);
-  const Real omega = ascendingLunarNodeLongitude(t);
   const Real lambda = toRadians(apparentSolarLongitude(t, l0));
   const Real theta0 = meanSiderealTime(daysSinceJ2000, t);
-  const Real deltaPsi = nutationInLongitude(t, l0, lp, omega);
-  const Real deltaEpsilon = nutationInObliquity(t, l0, lp, omega);
   const Real epsilon0 = meanObliquityOfTheEcliptic(t);
+#if defined(__AVR__)
+  // shortcut: nutation terms (worth < ~2 seconds of time) are skipped on
+  // AVR to save flash; restore the nutations() call below when the flash
+  // budget allows. Native targets keep the full upstream computation.
+  const Real epsilonApp = toRadians(epsilon0);
+  const Real deltaPsi = Real(0);
+  const Real deltaEpsilon = Real(0);
+#else
+  const Real lp = meanLunarLongitude(t);
+  const Real omega = ascendingLunarNodeLongitude(t);
+  Real deltaPsi;
+  Real deltaEpsilon;
+  nutations(l0, lp, omega, deltaPsi, deltaEpsilon);
   const Real epsilonApp = toRadians(epsilon0 + Real(0.00256) *
                           cos(toRadians(Real(125.04) -
                                              Real(1934.136) * t)));
+#endif
+  const Real sinLambda = sin(lambda);
+  const Real cosLambda = cos(lambda);
 
   SolarCoordinates result;
-  result.declination =
-      toDegrees(asin((Real)clampToUnit(sin(epsilonApp) *
-                                            sin(lambda))));
-  result.rightAscension = normalizeAngle(
-      toDegrees(atan2(cos(epsilonApp) * sin(lambda),
-                           cos(lambda))));
+  result.declination = toDegrees(
+      asin((Real)clampToUnit(sin(epsilonApp) * sinLambda)));
+  // Right ascension via atan() + quadrant fix instead of atan2().
+  Real rightAscension =
+      toDegrees(atan(cos(epsilonApp) * sinLambda / cosLambda));
+  if (cosLambda < Real(0)) {
+    rightAscension += Real(180);
+  }
+  if (rightAscension < Real(0)) {
+    rightAscension += Real(360);
+  }
+  result.rightAscension = rightAscension;
   result.apparentSiderealTime =
       theta0 + deltaPsi * cos(toRadians(epsilon0 + deltaEpsilon));
   return result;
@@ -358,30 +383,34 @@ inline bool correctedHourAngleHours(Real m0, Real altitudeDegrees,
                                     Real delta2, Real delta1, Real delta3,
                                     Real& resultHours) {
   const Real latitude = Real(observer.latitude);
+  const Real sinLatitude = sin(toRadians(latitude));
+  const Real cosLatitude = cos(toRadians(latitude));
   const Real cosDecl2 = cos(toRadians(delta2));
-  const Real term2 = cos(toRadians(latitude)) * cosDecl2;
+  const Real term2 = cosLatitude * cosDecl2;
   if (term2 == Real(0)) {
     return false;
   }
   const Real ratio = (sin(toRadians(altitudeDegrees)) -
-                      sin(toRadians(latitude)) *
-                          sin(toRadians(delta2))) /
+                      sinLatitude * sin(toRadians(delta2))) /
                      term2;
   const Real epsilon = Real(0.000001);
   if (ratio > Real(1) + epsilon || ratio < Real(-1) - epsilon) {
     return false;
   }
-  const Real h0 = toDegrees(acos((Real)clampToUnit(ratio)));
+  // acos(ratio) as 90 - asin(ratio): asin is already linked for the
+  // declination/altitude computations, acos is not needed.
+  const Real h0 = Real(90) - toDegrees(asin((Real)clampToUnit(ratio)));
   const Real m = afterTransit ? m0 + h0 / Real(360) : m0 - h0 / Real(360);
   const Real theta = normalizeAngle(theta0 + Real(360.985647) * m);
   const Real alpha =
       normalizeAngle(interpolateAngles(alpha2, alpha1, alpha3, m));
   const Real delta = interpolate(delta2, delta1, delta3, m);
   const Real hourAngle = theta + Real(observer.longitude) - alpha;
-  const Real altitude =
-      altitudeOfCelestialBody(latitude, delta, hourAngle);
-  const Real denominator = Real(360) * cos(toRadians(delta)) *
-                           cos(toRadians(latitude)) *
+  const Real altitude = toDegrees(asin((Real)clampToUnit(
+      sinLatitude * sin(toRadians(delta)) +
+      cosLatitude * cos(toRadians(delta)) *
+          cos(toRadians(hourAngle)))));
+  const Real denominator = Real(360) * cos(toRadians(delta)) * cosLatitude *
                            sin(toRadians(hourAngle));
   if (denominator == Real(0)) {
     return false;
@@ -433,15 +462,7 @@ inline int32_t roundToMinute(int32_t seconds) {
   return minutes * 60;
 }
 
-// Proleptic Gregorian Julian Day Number (same formula as IslamicTool's
-// Gregorian branch; prayer schedules are modern dates).
-inline int32_t gregorianToJdn(int32_t year, uint8_t month, uint8_t day) {
-  const int32_t a = (14 - month) / 12;
-  const int32_t y = year + 4800 - a;
-  const int32_t m = month + 12 * a - 3;
-  return day + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 -
-         32045;
-}
+// Gregorian -> JDN comes from islamictool (shared, see IslamicTool.h).
 
 inline bool isLeapYear(int32_t year) {
   return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
@@ -634,7 +655,7 @@ inline Status createPrayerTimes(const GregorianDate& date,
     return STATUS_INVALID_DATE;
   }
 
-  const int32_t jdn = detail::gregorianToJdn(date.year, date.month, date.day);
+  const int32_t jdn = gregorianToJdn(date);
   const detail::Real days = detail::Real(jdn - 2451545) - detail::Real(0.5);
 
   detail::SolarTime solar;

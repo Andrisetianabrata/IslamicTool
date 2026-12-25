@@ -4,6 +4,23 @@ All notable changes to this library are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-25
+
+### Changed
+
+- AVR flash optimizations (full three-module example: 15022 → 13748 bytes
+  on ATmega328P): JDN conversions deduplicated into shared
+  `gregorianToJdn()`/`jdnToGregorian()` in the core module (new public
+  API that the Javanese/Adhan modules now call instead of carrying inline
+  copies); Adhan right ascension via `atan()` instead of `atan2()` and
+  hour angle via `asin()` instead of `acos()` (dropping `atan2`/`acos`
+  from the link), trig identities for sin(2x)/sin(3x) and combined
+  nutation terms; on AVR only, the nutation and aberration terms
+  (worth < ~2 seconds of time) are skipped, marked with `shortcut:`
+  comments. Native results are unchanged.
+- Examples simplified to straight-line sketches with named variables
+  (plus a new `FullExample` combining all three modules).
+
 ## [2.0.0] - 2026-12-25
 
 ### Changed (breaking rename)

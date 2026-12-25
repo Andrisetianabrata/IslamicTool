@@ -1,6 +1,6 @@
 {
   "name": "IslamicTool",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Gregorian, arithmetic Hijri, Umm al-Qura, Javanese calendar and prayer-time calculations for Arduino, ESP32, and ESP8266.",
   "keywords": [
     "hijri",
@@ -41,7 +41,8 @@
       "platformio.ini",
       "platformio-tiny.ini",
       "platformio-javanese.ini",
-      "platformio-adhan.ini"
+      "platformio-adhan.ini",
+      "platformio-full.ini"
     ]
   }
 }

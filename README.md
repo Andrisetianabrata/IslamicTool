@@ -82,7 +82,7 @@ lib_deps = https://github.com/Andrisetianabrata/IslamicTool.git
 
 The same release is also published to the
 [PlatformIO Registry](https://registry.platformio.org/libraries/bratas/IslamicTool)
-as `bratas/IslamicTool@^2.0.0` (publish it from this repository with
+as `bratas/IslamicTool@^2.1.0` (publish it from this repository with
 `pio pkg publish` after `pio login`).
 
 ## Quick start
@@ -157,6 +157,9 @@ DS3231 or another RTC, read the registers and fill `GregorianDate` directly.
 All functions live in the `islamictool` namespace and return a `Status`.
 
 ```cpp
+int32_t gregorianToJdn(const GregorianDate& date);
+GregorianDate jdnToGregorian(int32_t jdn);
+
 bool isGregorianDateValid(const GregorianDate& date);
 bool isHijriDateValid(const HijriDate& date);
 bool isUmmAlQuraDateValid(const UmmAlQuraDate& date);
@@ -230,8 +233,9 @@ Measured with PlatformIO (`-Os`, framework Arduino), examples as shipped:
 
 | Board | Example | Flash | RAM |
 | --- | --- | --- | --- |
-| Arduino Uno (ATmega328P) | `ConvertDate` (Serial, both calendars, names) | 5564 / 32256 B | 378 / 2048 B |
-| Arduino Nano (ATmega328P) | `ConvertDate` | 5564 / 30720 B | 378 / 2048 B |
+| Arduino Uno (ATmega328P) | `ConvertDate` (Serial, both calendars, names) | 4474 / 32256 B | 248 / 2048 B |
+| Arduino Uno (ATmega328P) | `FullExample` (all three modules) | 13748 / 32256 B | 320 / 2048 B |
+| Arduino Nano (ATmega328P) | `ConvertDate` | 4474 / 30720 B | 248 / 2048 B |
 | ATtiny85 | `ATtinyMinimal` (both calendars, no Serial) | 2402 / 8192 B | 15 / 512 B |
 | ATtiny84 | `ATtinyMinimal` | 2400 / 8192 B | 15 / 512 B |
 | ATtiny85 | `ATtinyMinimal`, arithmetic only (`-DISLAMICTOOL_NO_UMMALQURA -DISLAMICTOOL_NO_NAMES`) | 826 / 8192 B | 9 / 512 B |
@@ -386,8 +390,11 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
   8108 / 8192 B flash (99%) with 17 B RAM — practically alone, so
   combined-calendar sketches should target ATmega328P or better.
 - Native results match the upstream test vectors to the minute
-  (`test/native/test_adhan.cpp`); on AVR (single precision) the Jakarta
-  example matches the native double result to the minute in simavr.
+  (`test/native/test_adhan.cpp`); on AVR (single precision, with the
+  nutation/aberration terms skipped — worth < ~2 seconds of time) the
+  Jakarta example still matches the native double result to the minute
+  in simavr. The full three-module example measures 13748 B flash on
+  ATmega328P after these optimizations (was 15022 B).
 
 ## Differences from the Go package
 

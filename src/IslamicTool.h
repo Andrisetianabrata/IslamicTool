@@ -86,6 +86,12 @@ struct UmmAlQuraDate {
   uint8_t weekday;  // See Weekday.
 };
 
+// Julian Day Number conversions, shared with the Javanese/Adhan modules
+// so the formulas exist only once. Dates before 15 October 1582 use the
+// Julian calendar, matching the conversion behavior above.
+int32_t gregorianToJdn(const GregorianDate& date);
+GregorianDate jdnToGregorian(int32_t jdn);
+
 // Date validation. Blank Gregorian days 5..14 October 1582 are rejected.
 bool isGregorianDateValid(const GregorianDate& date);
 bool isHijriDateValid(const HijriDate& date);

@@ -176,7 +176,7 @@ void testExhaustive() {
       check(javaneseToGregorian(JavaneseDate{year, month, 1}, g) ==
                 STATUS_OK,
             "month start to Gregorian");
-      const int32_t jdn = detail::gregorianToJdn(g);
+      const int32_t jdn = gregorianToJdn(g);
       const bool anenhing = year >= 1987;
       const int32_t epoch = anenhing ? detail::kAnenhingEpochJdn
                                      : detail::kAsaponEpochJdn;
