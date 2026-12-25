@@ -18,5 +18,12 @@ jobs:
       - uses: arduino/arduino-lint-action@v2
         with:
           compliance: strict
+          # Temporary: the library was renamed GoHijri -> IslamicTool and
+          # the rename is pending in arduino/library-registry#9998 (URL PR
+          # #9999), so "IslamicTool" is not in the Library Manager index
+          # yet and the default "update" mode fails with LP018. Use
+          # "submit" rules until the index contains IslamicTool, then
+          # drop this input to return to the default behavior.
+          library-manager: submit
           recursive: true
           token: ${{ secrets.GITHUB_TOKEN }}
