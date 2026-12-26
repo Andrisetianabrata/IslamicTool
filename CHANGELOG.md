@@ -4,6 +4,26 @@ All notable changes to this library are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Adhan module: PrayTimes-style calculation presets appended without
+  renumbering existing methods — Tehran and Jafari (with a real Maghrib
+  sun-depression angle via the new `CalculationParameters.maghribAngle`),
+  Singapore, France, Turkey, Russia, Dubai, JAKIM, Tunisia, Algeria,
+  Indonesia, Morocco, Portugal and Jordan — plus `ADHAN_ISNA` and
+  `ADHAN_MAKKAH` aliases.
+- `PrayerTimes.imsak` and `PrayerTimes.duha` outputs with
+  `imsakOffsetMinutes` (default 10) and `duhaAngle` (default 4.5°,
+  sunrise fallback) parameters, `PRAYER_IMSAK`/`PRAYER_DUHA` for
+  `timeForPrayer()`, the `ADHAN_NONE` high-latitude rule (no safe
+  fallback), and helpers `isHighLatitude()`,
+  `recommendedHighLatitudeRule()`, `createPrayerTimesWithDstOffset()` and
+  `formatTimeOfDay()`. The web backend/UI expose the new methods and the
+  Imsak/Duha rows. Existing method parameters and upstream vectors are
+  unchanged (native suite: 129 checks, 0 failures).
+
 ## [2.2.0] - 2026-12-26
 
 ### Added

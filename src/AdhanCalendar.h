@@ -33,6 +33,10 @@
 // Calculation parameters follow the upstream C code exactly, including
 // its method table (e.g. Egyptian fajr 20 / isha 18 as asserted by the
 // upstream tests, not the 19.5/17.5 mentioned in its header comment).
+// Additional PrayTimes-style presets (Tehran, Jafari, Singapore, France,
+// Turkey, Russia, Dubai, JAKIM, Tunisia, Algeria, Indonesia, Morocco,
+// Portugal, Jordan), the Imsak/Duha outputs and the helpers at the end of
+// this header are appended without changing the upstream calculations.
 
 #ifndef ISLAMICTOOL_ADHAN_CALENDAR_H
 #define ISLAMICTOOL_ADHAN_CALENDAR_H
@@ -86,12 +90,31 @@ enum CalculationMethod : uint8_t {
   ADHAN_EGYPTIAN = 1,              // Fajr 20, Isha 18 (upstream C table).
   ADHAN_KARACHI = 2,               // Fajr 18, Isha 18.
   ADHAN_UMM_AL_QURA = 3,           // Fajr 18.5, Isha = Maghrib + 90 min.
+  ADHAN_MAKKAH = 3,                // Alias of ADHAN_UMM_AL_QURA.
   ADHAN_GULF = 4,                  // Fajr 19.5, Isha = Maghrib + 90 min.
   ADHAN_MOON_SIGHTING_COMMITTEE = 5,  // Fajr 18, Isha 18, seasonal adj.
   ADHAN_NORTH_AMERICA = 6,         // Fajr 15, Isha 15.
+  ADHAN_ISNA = 6,                  // Alias of ADHAN_NORTH_AMERICA.
   ADHAN_KUWAIT = 7,                // Fajr 18, Isha 17.5.
   ADHAN_QATAR = 8,                 // Fajr 18, Isha = Maghrib + 90 min.
-  ADHAN_OTHER = 9                  // Custom angles from the parameters.
+  ADHAN_OTHER = 9,                 // Custom angles from the parameters.
+  // Presets added for parity with PrayTimes-style method lists (angles from
+  // the published PrayTimes/a-saab PrayerTimes tables). Values 10+ are
+  // appended so existing enumerators keep their numbers.
+  ADHAN_TEHRAN = 10,               // Fajr 17.7, Isha 14, Maghrib angle 4.5.
+  ADHAN_JAFARI = 11,               // Fajr 16, Isha 14, Maghrib angle 4.
+  ADHAN_SINGAPORE = 12,            // Fajr 20, Isha 18.
+  ADHAN_FRANCE = 13,               // Fajr 12, Isha 12.
+  ADHAN_TURKEY = 14,               // Fajr 18, Isha 17.
+  ADHAN_RUSSIA = 15,               // Fajr 16, Isha 15.
+  ADHAN_DUBAI = 16,                // Fajr 18.2, Isha 18.2.
+  ADHAN_JAKIM = 17,                // Fajr 20, Isha 18.
+  ADHAN_TUNISIA = 18,              // Fajr 18, Isha 18.
+  ADHAN_ALGERIA = 19,              // Fajr 18, Isha 17.
+  ADHAN_INDONESIA = 20,            // Fajr 20, Isha 18.
+  ADHAN_MOROCCO = 21,              // Fajr 19, Isha 17.
+  ADHAN_PORTUGAL = 22,             // Fajr 18, Isha = Maghrib + 77 min.
+  ADHAN_JORDAN = 23                // Fajr 18, Isha 18.
 };
 
 enum Madhab : uint8_t {
@@ -102,7 +125,8 @@ enum Madhab : uint8_t {
 enum HighLatitudeRule : uint8_t {
   ADHAN_MIDDLE_OF_THE_NIGHT = 0,
   ADHAN_SEVENTH_OF_THE_NIGHT = 1,
-  ADHAN_TWILIGHT_ANGLE = 2
+  ADHAN_TWILIGHT_ANGLE = 2,
+  ADHAN_NONE = 3  // No safe fallback: raw angle result, or STATUS_OUT_OF_RANGE.
 };
 
 enum Prayer : uint8_t {
@@ -112,7 +136,10 @@ enum Prayer : uint8_t {
   PRAYER_DHUHR = 3,
   PRAYER_ASR = 4,
   PRAYER_MAGHRIB = 5,
-  PRAYER_ISHA = 6
+  PRAYER_ISHA = 6,
+  PRAYER_IMSAK = 7,  // Fasting start (Fajr minus the Imsak offset); not a
+                     // prayer in currentPrayer()/nextPrayer(), see below.
+  PRAYER_DUHA = 8    // Forenoon prayer; likewise outside current/next.
 };
 
 struct Coordinates {
@@ -138,6 +165,12 @@ struct CalculationParameters {
   Madhab madhab;
   HighLatitudeRule highLatitudeRule;
   PrayerAdjustments adjustments;
+  float maghribAngle;         // Degrees below the horizon for Maghrib
+                              // (Tehran/Jafari); 0 = sunset (default).
+  int16_t imsakOffsetMinutes; // Imsak = Fajr - this (default 10).
+  float duhaAngle;            // Sun altitude for Duha, degrees above the
+                              // horizon (default 4.5); <= 0 falls back to
+                              // sunrise for the Duha result.
 };
 
 // Prayer times as seconds relative to local midnight of the requested
@@ -154,6 +187,9 @@ struct PrayerTimes {
   int32_t asr;
   int32_t maghrib;
   int32_t isha;
+  int32_t imsak;  // Fasting start: Fajr minus imsakOffsetMinutes.
+  int32_t duha;   // Sun at duhaAngle above the horizon (or sunrise when
+                  // that altitude is never reached / duhaAngle <= 0).
 };
 
 namespace detail {
@@ -489,6 +525,9 @@ inline CalculationParameters parametersForMethod(CalculationMethod method) {
   params.madhab = ADHAN_SHAFI;
   params.highLatitudeRule = ADHAN_TWILIGHT_ANGLE;
   params.adjustments = PrayerAdjustments();
+  params.maghribAngle = 0;
+  params.imsakOffsetMinutes = 10;
+  params.duhaAngle = 4.5f;
 
   switch (method) {
     case ADHAN_MUSLIM_WORLD_LEAGUE:
@@ -526,6 +565,52 @@ inline CalculationParameters parametersForMethod(CalculationMethod method) {
     case ADHAN_QATAR:
       params.fajrAngle = 18;
       params.ishaIntervalMinutes = 90;
+      break;
+    case ADHAN_TEHRAN:  // Maghrib angle per PrayTimes (not sunset).
+      params.fajrAngle = 17.7f;
+      params.ishaAngle = 14;
+      params.maghribAngle = 4.5f;
+      break;
+    case ADHAN_JAFARI:
+      params.fajrAngle = 16;
+      params.ishaAngle = 14;
+      params.maghribAngle = 4;
+      break;
+    case ADHAN_SINGAPORE:
+    case ADHAN_JAKIM:
+    case ADHAN_INDONESIA:
+      params.fajrAngle = 20;
+      params.ishaAngle = 18;
+      break;
+    case ADHAN_FRANCE:
+      params.fajrAngle = 12;
+      params.ishaAngle = 12;
+      break;
+    case ADHAN_TURKEY:
+    case ADHAN_ALGERIA:
+      params.fajrAngle = 18;
+      params.ishaAngle = 17;
+      break;
+    case ADHAN_RUSSIA:
+      params.fajrAngle = 16;
+      params.ishaAngle = 15;
+      break;
+    case ADHAN_DUBAI:
+      params.fajrAngle = 18.2f;
+      params.ishaAngle = 18.2f;
+      break;
+    case ADHAN_TUNISIA:
+    case ADHAN_JORDAN:
+      params.fajrAngle = 18;
+      params.ishaAngle = 18;
+      break;
+    case ADHAN_MOROCCO:
+      params.fajrAngle = 19;
+      params.ishaAngle = 17;
+      break;
+    case ADHAN_PORTUGAL:
+      params.fajrAngle = 18;
+      params.ishaIntervalMinutes = 77;
       break;
     case ADHAN_OTHER:
     default:
@@ -654,6 +739,11 @@ inline Status createPrayerTimes(const GregorianDate& date,
       timezoneOffsetMinutes < -840 || timezoneOffsetMinutes > 840) {
     return STATUS_INVALID_DATE;
   }
+  if (!(params.maghribAngle >= 0 && params.maghribAngle <= 90) ||
+      !(params.duhaAngle >= 0 && params.duhaAngle <= 90) ||
+      params.imsakOffsetMinutes < 0) {
+    return STATUS_INVALID_DATE;
+  }
 
   const int32_t jdn = gregorianToJdn(date);
   const detail::Real days = detail::Real(jdn - 2451545) - detail::Real(0.5);
@@ -697,11 +787,39 @@ inline Status createPrayerTimes(const GregorianDate& date,
     return STATUS_OUT_OF_RANGE;
   }
 
+  // Maghrib is sunset unless a method (Tehran/Jafari) defines it by a sun
+  // depression angle below sunset; night length below keeps using sunset.
+  int32_t maghribSeconds = sunsetSeconds;
+  if (params.maghribAngle > 0) {
+    detail::Real maghribHours = 0;
+    if (!detail::hourAngleHours(solar, coordinates,
+                                -detail::Real(params.maghribAngle), true,
+                                maghribHours) ||
+        !detail::secondsFromHours(maghribHours, maghribSeconds)) {
+      return STATUS_OUT_OF_RANGE;
+    }
+  }
+
   detail::Real asrHours = 0;
   int32_t asrSeconds = 0;
   if (!detail::afternoonHours(solar, coordinates, params.madhab, asrHours) ||
       !detail::secondsFromHours(asrHours, asrSeconds)) {
     return STATUS_OUT_OF_RANGE;
+  }
+
+  // Duha: sun at duhaAngle above the horizon in the morning. Unreachable
+  // altitude (e.g. high-latitude winter) falls back to sunrise rather than
+  // failing the whole day; duhaAngle <= 0 disables it the same way.
+  int32_t duhaSeconds = sunriseSeconds;
+  if (params.duhaAngle > 0) {
+    detail::Real duhaHours = 0;
+    int32_t duhaTmp = 0;
+    if (detail::hourAngleHours(solar, coordinates,
+                               detail::Real(params.duhaAngle), false,
+                               duhaHours) &&
+        detail::secondsFromHours(duhaHours, duhaTmp)) {
+      duhaSeconds = duhaTmp;
+    }
   }
 
   const int32_t nightSeconds = sunriseSeconds + 86400 - sunsetSeconds;
@@ -721,6 +839,11 @@ inline Status createPrayerTimes(const GregorianDate& date,
   if (moonSighting && latitude >= 55) {
     fajrSeconds = sunriseSeconds - nightSeconds / 7;
     fajrValid = true;
+  }
+  const bool noFajrFallback = !moonSighting &&
+                              params.highLatitudeRule == ADHAN_NONE;
+  if (!fajrValid && noFajrFallback) {
+    return STATUS_OUT_OF_RANGE;
   }
   int32_t safeFajrSeconds;
   if (moonSighting) {
@@ -743,14 +866,15 @@ inline Status createPrayerTimes(const GregorianDate& date,
     safeFajrSeconds =
         sunriseSeconds - (int32_t)(portion * detail::Real(nightSeconds));
   }
-  if (!fajrValid || safeFajrSeconds > fajrSeconds) {
+  if (!noFajrFallback &&
+      (!fajrValid || safeFajrSeconds > fajrSeconds)) {
     fajrSeconds = safeFajrSeconds;
   }
 
   // Isha: fixed interval after Maghrib, or sun-angle with safe fallback.
   int32_t ishaSeconds = 0;
   if (params.ishaIntervalMinutes > 0) {
-    ishaSeconds = sunsetSeconds +
+    ishaSeconds = maghribSeconds +
                   (int32_t)params.ishaIntervalMinutes * 60;
   } else {
     detail::Real ishaHours = 0;
@@ -763,6 +887,11 @@ inline Status createPrayerTimes(const GregorianDate& date,
     if (moonSighting && latitude >= 55) {
       ishaSeconds = sunsetSeconds + nightSeconds / 7;
       ishaValid = true;
+    }
+    const bool noIshaFallback = !moonSighting &&
+                                params.highLatitudeRule == ADHAN_NONE;
+    if (!ishaValid && noIshaFallback) {
+      return STATUS_OUT_OF_RANGE;
     }
     int32_t safeIshaSeconds;
     if (moonSighting) {
@@ -785,7 +914,8 @@ inline Status createPrayerTimes(const GregorianDate& date,
       safeIshaSeconds =
           sunsetSeconds + (int32_t)(portion * detail::Real(nightSeconds));
     }
-    if (!ishaValid || safeIshaSeconds < ishaSeconds) {
+    if (!noIshaFallback &&
+        (!ishaValid || safeIshaSeconds < ishaSeconds)) {
       ishaSeconds = safeIshaSeconds;
     }
   }
@@ -810,11 +940,17 @@ inline Status createPrayerTimes(const GregorianDate& date,
   result.asr = detail::roundToMinute(
       asrSeconds + ((int32_t)params.adjustments.asr) * 60 + tzSeconds);
   result.maghrib = detail::roundToMinute(
-      sunsetSeconds +
+      maghribSeconds +
       ((int32_t)params.adjustments.maghrib + maghribOffsetMinutes) * 60 +
       tzSeconds);
   result.isha = detail::roundToMinute(
       ishaSeconds + ((int32_t)params.adjustments.isha) * 60 + tzSeconds);
+  // Imsak follows the Fajr adjustment; Duha follows the Sunrise adjustment.
+  result.imsak = detail::roundToMinute(
+      fajrSeconds + ((int32_t)params.adjustments.fajr) * 60 + tzSeconds -
+      (int32_t)params.imsakOffsetMinutes * 60);
+  result.duha = detail::roundToMinute(
+      duhaSeconds + ((int32_t)params.adjustments.sunrise) * 60 + tzSeconds);
   return STATUS_OK;
 }
 
@@ -832,6 +968,10 @@ inline int32_t timeForPrayer(const PrayerTimes& times, Prayer prayer) {
       return times.maghrib;
     case PRAYER_ISHA:
       return times.isha;
+    case PRAYER_IMSAK:
+      return times.imsak;
+    case PRAYER_DUHA:
+      return times.duha;
     case PRAYER_NONE:
     default:
       return -1;
@@ -887,6 +1027,70 @@ inline Prayer nextPrayer(const PrayerTimes& times, int32_t secondsOfDay) {
     return PRAYER_SUNRISE;
   }
   return PRAYER_FAJR;
+}
+
+// Imsak and Duha are returned by timeForPrayer() but intentionally not part
+// of currentPrayer()/nextPrayer(): those keep the six upstream events
+// (Fajr..Isha) so existing behaviour is unchanged.
+
+// Beyond the Arctic/Antarctic circles twilight may not occur at all; the
+// high-latitude rules below only provide a fallback for Fajr/Isha.
+inline bool isHighLatitude(float latitude) {
+  return latitude > 66.5f || latitude < -66.5f;
+}
+
+inline HighLatitudeRule recommendedHighLatitudeRule(float latitude) {
+  return isHighLatitude(latitude) ? ADHAN_MIDDLE_OF_THE_NIGHT
+                                  : ADHAN_TWILIGHT_ANGLE;
+}
+
+// Convenience wrapper for the DST case of the explicit-offset API:
+// standard offset plus the DST delta (typically 0 or +60), validated by
+// createPrayerTimes() like any other offset.
+inline Status createPrayerTimesWithDstOffset(
+    const GregorianDate& date, const Coordinates& coordinates,
+    const CalculationParameters& params, int32_t standardOffsetMinutes,
+    int32_t dstOffsetMinutes, PrayerTimes& result) {
+  return createPrayerTimes(date, coordinates, params,
+                           standardOffsetMinutes + dstOffsetMinutes, result);
+}
+
+// Format seconds-of-day (wrapped modulo 86400) without Arduino String or
+// snprintf: "HH:MM" for 24-hour, "h:MM AM/PM" for 12-hour. The buffer must
+// hold at least 6 chars (24-hour) or 9 chars (12-hour) including the NUL;
+// too-small buffers yield an empty string.
+inline void formatTimeOfDay(int32_t seconds, bool twelveHour, char* buffer,
+                            uint8_t bufferLength) {
+  if (buffer == 0 || bufferLength == 0) return;
+  buffer[0] = '\0';
+  int32_t s = seconds % 86400;
+  if (s < 0) s += 86400;
+  int32_t hour = s / 3600;
+  int32_t minute = (s % 3600) / 60;
+  if (twelveHour) {
+    if (bufferLength < 9) return;
+    bool pm = hour >= 12;
+    int32_t h12 = hour % 12;
+    if (h12 == 0) h12 = 12;
+    uint8_t pos = 0;
+    if (h12 >= 10) buffer[pos++] = (char)('0' + h12 / 10);
+    buffer[pos++] = (char)('0' + h12 % 10);
+    buffer[pos++] = ':';
+    buffer[pos++] = (char)('0' + minute / 10);
+    buffer[pos++] = (char)('0' + minute % 10);
+    buffer[pos++] = ' ';
+    buffer[pos++] = pm ? 'P' : 'A';
+    buffer[pos++] = 'M';
+    buffer[pos] = '\0';
+  } else {
+    if (bufferLength < 6) return;
+    buffer[0] = (char)('0' + hour / 10);
+    buffer[1] = (char)('0' + hour % 10);
+    buffer[2] = ':';
+    buffer[3] = (char)('0' + minute / 10);
+    buffer[4] = (char)('0' + minute % 10);
+    buffer[5] = '\0';
+  }
 }
 
 }  // namespace adhan

@@ -17,7 +17,10 @@
 //           &tz=420&method=9&madhab=0
 //   method: 0 MWL, 1 Egyptian, 2 Karachi, 3 Umm Al-Qura, 4 Gulf,
 //           5 Moon Sighting, 6 North America, 7 Kuwait, 8 Qatar,
-//           9 Custom (Fajr 20 deg, Isha 18 deg, as in examples/PrayerTimes)
+//           9 Custom (Fajr 20 deg, Isha 18 deg, as in examples/PrayerTimes),
+//           10 Tehran, 11 Jafari, 12 Singapore, 13 France, 14 Turkey,
+//           15 Russia, 16 Dubai, 17 JAKIM, 18 Tunisia, 19 Algeria,
+//           20 Indonesia, 21 Morocco, 22 Portugal, 23 Jordan
 //   madhab: 0 Syafi'i, 1 Hanafi
 
 #define JAVANESE_CALENDAR 1
@@ -47,7 +50,9 @@ namespace {
 const char* kMethodNames[] = {
     "Muslim World League", "Egyptian", "Karachi", "Umm Al-Qura", "Gulf",
     "Moon Sighting Committee", "North America", "Kuwait", "Qatar",
-    "Kustom (Fajr 20, Isya 18)"};
+    "Kustom (Fajr 20, Isya 18)", "Tehran", "Jafari", "Singapore", "France",
+    "Turkey", "Russia", "Dubai", "JAKIM", "Tunisia", "Algeria", "Indonesia",
+    "Morocco", "Portugal", "Jordan"};
 
 struct Params {
   int year;
@@ -132,7 +137,7 @@ std::string buildMonthJson(const Params& p, std::string& out) {
   if (!(p.lat >= -90 && p.lat <= 90)) return "lat out of range (-90-90)";
   if (!(p.lng >= -180 && p.lng <= 180)) return "lng out of range (-180-180)";
   if (p.tzMinutes < -840 || p.tzMinutes > 840) return "tz out of range (-840-840)";
-  if (p.method < 0 || p.method > 9) return "method out of range (0-9)";
+  if (p.method < 0 || p.method > 23) return "method out of range (0-23)";
   if (p.madhab < 0 || p.madhab > 1) return "madhab out of range (0-1)";
 
   CalculationParameters params;
@@ -220,11 +225,13 @@ std::string buildMonthJson(const Params& p, std::string& out) {
     // Jadwal sholat (detik lokal sejak tengah malam, sudah di-wrap backend).
     PrayerTimes times;
     if (createPrayerTimes(g, coord, params, p.tzMinutes, times) == STATUS_OK) {
-      const int32_t vals[6] = {times.fajr, times.sunrise, times.dhuhr,
-                               times.asr, times.maghrib, times.isha};
-      const char* keys[6] = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
+      const int32_t vals[8] = {times.fajr, times.sunrise, times.dhuhr,
+                               times.asr, times.maghrib, times.isha,
+                               times.imsak, times.duha};
+      const char* keys[8] = {"fajr",   "sunrise", "dhuhr", "asr",
+                             "maghrib", "isha",    "imsak", "duha"};
       out += ",\"prayer\":{";
-      for (int i = 0; i < 6; ++i) {
+      for (int i = 0; i < 8; ++i) {
         if (i) out += ",";
         appendf(out, "\"%s\":{\"seconds\":%d,\"time\":%s}", keys[i],
                 wrapped(vals[i]), quoted(fmtTime(vals[i]).c_str()).c_str());

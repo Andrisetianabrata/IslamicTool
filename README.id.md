@@ -440,16 +440,31 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
 - Tahun Gregorian yang didukung 1600–2400. Siang/malam polar (sunrise atau
   sunset tidak terdefinisi) mengembalikan `STATUS_OUT_OF_RANGE` dengan hasil
   yang di-nol-kan, meniru upstream yang mengembalikan semua waktu nol.
-- Terukur: contoh Uno `PrayerTimes` 11030 B flash / 334 B RAM (trig mendominasi);
-  sketsa ATtiny85 yang hanya melakukan Adhan muat pada 8108 / 8192 B flash (99%)
-  dengan 17 B RAM — praktis sendirian, jadi sketsa kalender gabungan sebaiknya
-  menarget ATmega328P atau yang lebih besar.
+- Terukur (sebelum preset/ekstra tambahan di atas — ukur ulang sebelum
+  mengandalkannya): contoh Uno `PrayerTimes` 11030 B flash / 334 B RAM (trig
+  mendominasi); sketsa ATtiny85 yang hanya melakukan Adhan sebelumnya muat
+  pada 8108 / 8192 B flash (99%) dengan 17 B RAM — praktis sendirian, jadi
+  sketsa kalender gabungan sebaiknya menarget ATmega328P atau yang lebih besar.
+- Preset tambahan gaya PrayTimes ditambahkan tanpa menomori ulang metode
+  upstream: Tehran dan Jafari (dengan sudut depresi matahari Maghrib yang
+  sebenarnya lewat `maghribAngle` — 4,5°/4° — tidak seperti port yang tetap
+  memakai sunset), Singapore, France, Turkey, Russia, Dubai, JAKIM, Tunisia,
+  Algeria, Indonesia, Morocco, Portugal, dan Jordan, plus alias
+  `ADHAN_ISNA` dan `ADHAN_MAKKAH`. `PrayerTimes` kini juga mengembalikan
+  `imsak` (Fajr dikurangi `imsakOffsetMinutes`, default 10) dan `duha`
+  (matahari pada `duhaAngle`, default 4,5° di atas horizon, dengan cadangan
+  sunrise). Helper: `isHighLatitude()`, `recommendedHighLatitudeRule()`,
+  aturan `ADHAN_NONE` (tanpa cadangan aman), `createPrayerTimesWithDstOffset()`,
+  dan `formatTimeOfDay()` (12/24 jam ke buffer pemanggil — tanpa `String`
+  Arduino). Catatan: port lama memakai sudut Egyptian PrayTimes 19,5°/17,5°;
+  modul ini mempertahankan 20°/18° dari Adhan C (di atas).
 - Hasil native cocok dengan vektor uji upstream sampai menit
   (`test/native/test_adhan.cpp`); di AVR (presisi tunggal, dengan suku
   nutasi/aberasi dilewati — bernilai < ~2 detik waktu) contoh Jakarta tetap
   cocok dengan hasil double native sampai menit di simavr. Contoh tiga modul
-  penuh berukuran 13748 B flash di ATmega328P setelah optimasi ini
-  (sebelumnya 15022 B).
+  penuh sebelumnya terukur 13748 B flash di ATmega328P setelah optimasi ini
+  (sebelumnya 15022 B); preset/ekstra tambahan menaikkannya, jadi ukur ulang
+  di toolchain Anda.
 
 ## Perbedaan, batasan, dan mitigasi
 

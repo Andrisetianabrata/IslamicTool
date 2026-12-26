@@ -34,8 +34,10 @@ void setup() {
   PrayerTimes times;
   // Timezone offset: WIB is UTC+7, i.e. 420 minutes.
   if (createPrayerTimes(today, jakarta, params, 420, times) == STATUS_OK) {
+    printTime("Imsak", times.imsak);
     printTime("Fajr", times.fajr);
     printTime("Sunrise", times.sunrise);
+    printTime("Duha", times.duha);
     printTime("Dhuhr", times.dhuhr);
     printTime("Asr", times.asr);
     printTime("Maghrib", times.maghrib);

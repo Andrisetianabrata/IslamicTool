@@ -13,8 +13,10 @@
   var WEEKDAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   var WEEKDAYS_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   var PRAYERS = [
+    ['imsak', 'Imsak'],
     ['fajr', 'Subuh'],
     ['sunrise', 'Terbit'],
+    ['duha', 'Duha'],
     ['dhuhr', 'Dzuhur'],
     ['asr', 'Ashar'],
     ['maghrib', 'Maghrib'],

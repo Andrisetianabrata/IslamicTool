@@ -445,16 +445,31 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
 - Supported Gregorian years 1600–2400. Polar day/night (sunrise or
   sunset undefined) returns `STATUS_OUT_OF_RANGE` with a zeroed result,
   mirroring upstream returning all-zero times.
-- Measured: Uno `PrayerTimes` example 11030 B flash / 334 B RAM
-  (trig dominates); an ATtiny85 sketch doing nothing but Adhan fits at
+- Measured (before the added presets/extras above — re-measure before
+  relying on them): Uno `PrayerTimes` example 11030 B flash / 334 B RAM
+  (trig dominates); an ATtiny85 sketch doing nothing but Adhan fit at
   8108 / 8192 B flash (99%) with 17 B RAM — practically alone, so
   combined-calendar sketches should target ATmega328P or better.
+- Additional PrayTimes-style presets are appended without renumbering the
+  upstream methods: Tehran and Jafari (with a real Maghrib sun-depression
+  angle via `maghribAngle` — 4.5°/4° — unlike ports that keep sunset),
+  Singapore, France, Turkey, Russia, Dubai, JAKIM, Tunisia, Algeria,
+  Indonesia, Morocco, Portugal and Jordan, plus `ADHAN_ISNA` and
+  `ADHAN_MAKKAH` aliases. `PrayerTimes` also returns `imsak` (Fajr minus
+  `imsakOffsetMinutes`, default 10) and `duha` (sun at `duhaAngle`, default
+  4.5° above the horizon, falling back to sunrise). Helpers:
+  `isHighLatitude()`, `recommendedHighLatitudeRule()`, the `ADHAN_NONE`
+  rule (no safe fallback), `createPrayerTimesWithDstOffset()`, and
+  `formatTimeOfDay()` (12/24-hour into a caller buffer — no Arduino
+  `String` needed). Note the older ports use PrayTimes' Egyptian angles
+  19.5°/17.5°; this module keeps Adhan C's 20°/18° (above).
 - Native results match the upstream test vectors to the minute
   (`test/native/test_adhan.cpp`); on AVR (single precision, with the
   nutation/aberration terms skipped — worth < ~2 seconds of time) the
   Jakarta example still matches the native double result to the minute
-  in simavr. The full three-module example measures 13748 B flash on
-  ATmega328P after these optimizations (was 15022 B).
+  in simavr. The full three-module example previously measured 13748 B
+  flash on ATmega328P after these optimizations (was 15022 B); the added
+  presets/extras increase it, so re-measure on your toolchain.
 
 ## Differences, limits, and mitigations
 

@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 using namespace islamictool;
 using namespace islamictool::adhan;
@@ -212,6 +213,149 @@ void testCurrentAndNextPrayer() {
   check(timeForPrayer(times, PRAYER_NONE) == -1, "timeForPrayer none");
 }
 
+void testPresetsAndExtras() {
+  // New PrayTimes-style presets and aliases.
+  const CalculationParameters tehran = parametersForMethod(ADHAN_TEHRAN);
+  check(std::fabs(tehran.fajrAngle - 17.7f) < 0.000001 &&
+            std::fabs(tehran.ishaAngle - 14) < 0.000001 &&
+            std::fabs(tehran.maghribAngle - 4.5f) < 0.000001 &&
+            tehran.method == ADHAN_TEHRAN,
+        "tehran preset");
+  const CalculationParameters jafari = parametersForMethod(ADHAN_JAFARI);
+  check(jafari.fajrAngle == 16 && jafari.ishaAngle == 14 &&
+            jafari.maghribAngle == 4,
+        "jafari preset");
+  check(parametersForMethod(ADHAN_FRANCE).fajrAngle == 12 &&
+            parametersForMethod(ADHAN_FRANCE).ishaAngle == 12 &&
+            parametersForMethod(ADHAN_JAKIM).fajrAngle == 20 &&
+            parametersForMethod(ADHAN_JAKIM).ishaAngle == 18 &&
+            parametersForMethod(ADHAN_INDONESIA).fajrAngle == 20 &&
+            parametersForMethod(ADHAN_DUBAI).fajrAngle == 18.2f &&
+            parametersForMethod(ADHAN_PORTUGAL).ishaIntervalMinutes == 77 &&
+            parametersForMethod(ADHAN_MOROCCO).fajrAngle == 19,
+        "more presets");
+  check(ADHAN_ISNA == ADHAN_NORTH_AMERICA &&
+            ADHAN_MAKKAH == ADHAN_UMM_AL_QURA &&
+            parametersForMethod(ADHAN_ISNA).fajrAngle == 15,
+        "method aliases");
+  const CalculationParameters custom = customParameters(18, 17);
+  check(custom.imsakOffsetMinutes == 10 && custom.duhaAngle == 4.5f &&
+            custom.maghribAngle == 0,
+        "extra defaults");
+
+  // Tehran: Maghrib is after sunset by the 4.5-degree maghrib angle.
+  const GregorianDate date{2015, 12, 1};
+  const Coordinates coord{35.6892f, 51.3890f};
+  PrayerTimes tehranTimes;
+  PrayerTimes mwlTimes;
+  check(createPrayerTimes(date, coord, parametersForMethod(ADHAN_TEHRAN),
+                          210, tehranTimes) == STATUS_OK,
+        "tehran computes");
+  check(createPrayerTimes(date, coord,
+                          parametersForMethod(ADHAN_MUSLIM_WORLD_LEAGUE),
+                          210, mwlTimes) == STATUS_OK,
+        "mwl computes");
+  check(tehranTimes.maghrib > mwlTimes.maghrib &&
+            tehranTimes.maghrib < mwlTimes.maghrib + 60 * 60,
+        "tehran maghrib after sunset");
+  check(tehranTimes.fajr < tehranTimes.sunrise &&
+            tehranTimes.sunrise < tehranTimes.dhuhr &&
+            tehranTimes.dhuhr < tehranTimes.asr &&
+            tehranTimes.asr < tehranTimes.maghrib &&
+            tehranTimes.maghrib < tehranTimes.isha,
+        "tehran order");
+
+  // Imsak is Fajr minus the offset; Duha sits after sunrise, before Dhuhr.
+  check(tehranTimes.imsak == tehranTimes.fajr - 600, "imsak default 10min");
+  check(tehranTimes.duha > tehranTimes.sunrise &&
+            tehranTimes.duha < tehranTimes.dhuhr,
+        "duha window");
+  check(timeForPrayer(tehranTimes, PRAYER_IMSAK) == tehranTimes.imsak &&
+            timeForPrayer(tehranTimes, PRAYER_DUHA) == tehranTimes.duha,
+        "timeForPrayer extras");
+  CalculationParameters noDuha = parametersForMethod(ADHAN_TEHRAN);
+  noDuha.duhaAngle = 0;
+  PrayerTimes noDuhaTimes;
+  check(createPrayerTimes(date, coord, noDuha, 210, noDuhaTimes) ==
+            STATUS_OK &&
+            noDuhaTimes.duha == noDuhaTimes.sunrise,
+        "duha disabled falls back to sunrise");
+  CalculationParameters imsak18 = parametersForMethod(ADHAN_TEHRAN);
+  imsak18.imsakOffsetMinutes = 18;
+  PrayerTimes imsak18Times;
+  check(createPrayerTimes(date, coord, imsak18, 210, imsak18Times) ==
+            STATUS_OK &&
+            imsak18Times.imsak == imsak18Times.fajr - 1080,
+        "imsak offset 18");
+
+  // DST wrapper equals the summed explicit offset.
+  PrayerTimes dstTimes;
+  PrayerTimes summedTimes;
+  const CalculationParameters mwl = parametersForMethod(ADHAN_MUSLIM_WORLD_LEAGUE);
+  check(createPrayerTimesWithDstOffset(date, coord, mwl, -300, 60, dstTimes) ==
+            STATUS_OK &&
+            createPrayerTimes(date, coord, mwl, -240, summedTimes) ==
+                STATUS_OK &&
+            dstTimes.fajr == summedTimes.fajr &&
+            dstTimes.isha == summedTimes.isha &&
+            dstTimes.imsak == summedTimes.imsak &&
+            dstTimes.duha == summedTimes.duha,
+        "dst wrapper");
+
+  // ADHAN_NONE: no safe fallback where twilight does not occur.
+  CalculationParameters noneParams =
+      parametersForMethod(ADHAN_MUSLIM_WORLD_LEAGUE);
+  noneParams.highLatitudeRule = ADHAN_NONE;
+  PrayerTimes noneTimes;
+  check(createPrayerTimes(GregorianDate{2016, 6, 21},
+                          Coordinates{59.9094f, 10.7349f}, noneParams, 60,
+                          noneTimes) == STATUS_OUT_OF_RANGE,
+        "none rule no twilight");
+  CalculationParameters twilightParams =
+      parametersForMethod(ADHAN_MUSLIM_WORLD_LEAGUE);
+  check(createPrayerTimes(GregorianDate{2016, 6, 21},
+                          Coordinates{59.9094f, 10.7349f}, twilightParams,
+                          60, noneTimes) == STATUS_OK,
+        "twilight rule no-twilight fallback");
+
+  // High-latitude helpers.
+  check(isHighLatitude(67) && !isHighLatitude(66.5f) &&
+            isHighLatitude(-67) && !isHighLatitude(0),
+        "isHighLatitude");
+  check(recommendedHighLatitudeRule(70) == ADHAN_MIDDLE_OF_THE_NIGHT &&
+            recommendedHighLatitudeRule(0) == ADHAN_TWILIGHT_ANGLE,
+        "recommended rule");
+
+  // Formatting without String/snprintf.
+  char buf[16];
+  formatTimeOfDay(0, false, buf, sizeof(buf));
+  check(std::strcmp(buf, "00:00") == 0, "format 24h midnight");
+  formatTimeOfDay(0, true, buf, sizeof(buf));
+  check(std::strcmp(buf, "12:00 AM") == 0, "format 12h midnight");
+  formatTimeOfDay(13 * 3600 + 5 * 60, true, buf, sizeof(buf));
+  check(std::strcmp(buf, "1:05 PM") == 0, "format 12h pm");
+  formatTimeOfDay(13 * 3600 + 5 * 60, false, buf, sizeof(buf));
+  check(std::strcmp(buf, "13:05") == 0, "format 24h");
+  formatTimeOfDay(-60, false, buf, sizeof(buf));
+  check(std::strcmp(buf, "23:59") == 0, "format wraps negative");
+  char small[4];
+  formatTimeOfDay(3600, false, small, sizeof(small));
+  check(small[0] == '\0', "format small buffer empty");
+
+  // New invalid parameters are rejected.
+  CalculationParameters bad = parametersForMethod(ADHAN_MUSLIM_WORLD_LEAGUE);
+  bad.maghribAngle = -1;
+  PrayerTimes badTimes;
+  check(createPrayerTimes(date, coord, bad, 0, badTimes) ==
+            STATUS_INVALID_DATE,
+        "maghrib angle invalid");
+  bad = parametersForMethod(ADHAN_MUSLIM_WORLD_LEAGUE);
+  bad.imsakOffsetMinutes = -1;
+  check(createPrayerTimes(date, coord, bad, 0, badTimes) ==
+            STATUS_INVALID_DATE,
+        "imsak offset invalid");
+}
+
 void testInvalidInputs() {
   const CalculationParameters params =
       parametersForMethod(ADHAN_MUSLIM_WORLD_LEAGUE);
@@ -248,6 +392,7 @@ int main() {
   testMethodTable();
   testDaysSinceSolstice();
   testCurrentAndNextPrayer();
+  testPresetsAndExtras();
   testInvalidInputs();
   std::printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
