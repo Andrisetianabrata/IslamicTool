@@ -454,9 +454,13 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
   in simavr. The full three-module example measures 13748 B flash on
   ATmega328P after these optimizations (was 15022 B).
 
-## Differences, limits, and mitigations
+## Differences, limits, and mitigations / Perbedaan, batasan, dan mitigasi
 
-**Language:** English (default) · [Bahasa Indonesia](#perbedaan-batasan-dan-mitigasi)
+> 🌐 **Language toggle:** expand/collapse each language below. English is
+> shown first and open by default; Bahasa Indonesia is collapsed.
+
+<details open>
+<summary><strong>English (default)</strong></summary>
 
 This section is deliberately honest about where this library's results can
 differ from an official timetable, another app, or your expectation — and
@@ -545,9 +549,10 @@ In short: always check the returned `Status`, give prayer times a small
 margin, keep one Hijri calendar per display, and confirm religiously
 consequential dates and times with the official local source.
 
-## Perbedaan, batasan, dan mitigasi
+</details>
 
-**Bahasa:** [English](#differences-limits-and-mitigations) (default) · Bahasa Indonesia
+<details>
+<summary><strong>Bahasa Indonesia</strong></summary>
 
 Section ini sengaja jujur tentang di mana hasil library ini bisa berbeda
 dari jadwal resmi, aplikasi lain, atau ekspektasi Anda — dan apa yang harus
@@ -638,6 +643,8 @@ di sini, bukan diam-diam "diperbaiki".
 Singkatnya: selalu periksa `Status` yang dikembalikan, beri waktu sholat
 margin kecil, pertahankan satu kalender Hijriah per tampilan, dan konfirmasi
 tanggal serta waktu yang berdampak ibadah ke sumber resmi setempat.
+
+</details>
 
 ## Differences from the Go package
 
