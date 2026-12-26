@@ -6,6 +6,8 @@ All notable changes to this library are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-26
+
 ### Added
 
 - Adhan module: PrayTimes-style calculation presets appended without
@@ -22,7 +24,15 @@ All notable changes to this library are documented here. The format follows
   `recommendedHighLatitudeRule()`, `createPrayerTimesWithDstOffset()` and
   `formatTimeOfDay()`. The web backend/UI expose the new methods and the
   Imsak/Duha rows. Existing method parameters and upstream vectors are
-  unchanged (native suite: 129 checks, 0 failures).
+  unchanged (native suite: 130 checks, 0 failures).
+- README (EN/ID) honest-differences section: how results can differ from
+  reference schedules and upstream modules, and the mitigations. The web
+  demo (`web/`, excluded from the package) carries the same note.
+
+### Fixed
+
+- `createPrayerTimesWithDstOffset()` guarded against int32 overflow when
+  applying the DST offset; AVR size measurements refreshed.
 
 ## [2.2.0] - 2026-12-26
 

@@ -139,7 +139,7 @@ lib_deps = https://github.com/Andrisetianabrata/IslamicTool.git
 
 Rilis yang sama juga diterbitkan ke
 [PlatformIO Registry](https://registry.platformio.org/libraries/bratas/IslamicTool)
-sebagai `bratas/IslamicTool@^2.2.0` (terbitkan dari repositori ini dengan
+sebagai `bratas/IslamicTool@^2.3.0` (terbitkan dari repositori ini dengan
 `pio pkg publish` setelah `pio login`).
 
 ## Mulai cepat

@@ -1,6 +1,6 @@
 {
   "name": "IslamicTool",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Gregorian, Hijri (arithmetic and Umm al-Qura), and Javanese calendar conversion plus Adhan prayer-time calculation for Arduino, ESP32, and ESP8266.",
   "keywords": [
     "hijri",
