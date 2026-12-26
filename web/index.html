@@ -218,6 +218,43 @@
           Hijriah aritmetik &amp; Umm Al-Qura, kalender Jawa, Adhan). Browser hanya
           menampilkan hasil — tidak menghitung ulang rumus kalendernya.
         </p>
+
+        <details class="mt-3 text-xs leading-relaxed text-faint">
+          <summary class="cursor-pointer font-semibold text-ink">Catatan jujur soal selisih hasil</summary>
+          <ul class="mt-2 list-disc space-y-1.5 pl-4">
+            <li><strong class="text-ink">Ini hitungan astronomi, bukan pengumuman resmi.</strong>
+              Bandingkan dengan jadwal resmi (mis. Kemenag) atau aplikasi lain bisa selisih
+              0–2 menit. Uji kami di Balikpapan (25 Des 2026–20 Jan 2027): 120 dari 162 waktu
+              persis sama, sisanya 1 menit, Dzuhur maks. 2 menit. Mitigasi: pakai sebagai
+              penanda awal dengan margin beberapa menit, dan konfirmasi ke jadwal resmi setempat.</li>
+            <li><strong class="text-ink">Dzuhur cenderung +1 menit.</strong> Library Adhan menambah
+              buffer 1 menit ke Dzuhur untuk metode Kustom/MWL/dll (hanya Umm Al-Qura/Gulf/Qatar
+              yang 0). Mitigasi: perilaku upstream ini tidak kami sembunyikan; penyesuaian tersedia
+              di backend bila ingin menyamakan dengan satu jadwal acuan tertentu.</li>
+            <li><strong class="text-ink">Pembulatan ke menit.</strong> Backend membulatkan ke menit
+              terdekat; aplikasi yang memotong detik bisa beda 1 menit di batas menit. Mitigasi:
+              anggap menit peralihan sebagai sudah masuk waktu.</li>
+            <li><strong class="text-ink">Metode dan madhab mengubah hasil.</strong> Sudut Fajr/Isya
+              tiap metode berbeda, dan Ashar Syafi'i vs Hanafi bisa beda belasan menit atau lebih.
+              Mitigasi: pilih metode &amp; madhab sesuai rujukan setempat; jangan bandingkan antar-metode.</li>
+            <li><strong class="text-ink">Koordinat dan zona ditanggung pengguna.</strong> Selisih
+              0,1° bujur ≈ 24 detik; salah zona/DST menggeser hasil jauh lebih besar. Mitigasi:
+              periksa lintang, bujur, dan WIB/WITA/WIT; DST tidak diterapkan otomatis.</li>
+            <li><strong class="text-ink">Hijriah ada dua versi.</strong> Aritmetik (siklus) dan Umm
+              al-Qura (tabel resmi Saudi) bisa beda 1 hari; tile memakai Umm al-Qura bila tersedia
+              dan rincian menampilkan aritmetik bila berbeda. Tanggal resmi Indonesia mengikuti
+              sidang isbat dan bisa berbeda lagi. Mitigasi: verifikasi hari besar ke pengumuman resmi.</li>
+            <li><strong class="text-ink">Kalender Jawa terbatas dan ada kejanggalan kurup.</strong>
+              Hanya 1867–2106 AJ; pada pergantian kurup, 30 Dulkijah 1986 AJ tidak terjadi.
+              Neptu pasaran/bobot harian tidak kami tampilkan karena nilai library-nya tidak
+              diperbarui untuk hari &gt; 1 (masih nilai hari ke-1 bulan). Mitigasi: untuk keperluan
+              primbon, hitung ulang dengan rujukan lain.</li>
+            <li><strong class="text-ink">Lintang ekstrem dan presisi perangkat.</strong> Di wilayah
+              siang/malam polar perhitungan bisa gagal dan jadwal kosong (dipakai aturan lintang
+              tinggi sebagai cadangan). Di AVR, suku nutasi dilewati (&lt; ~2 detik) — hanya terasa
+              bila pas di batas pembulatan menit.</li>
+          </ul>
+        </details>
       </aside>
     </div>
   </main>
