@@ -454,6 +454,95 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
   in simavr. The full three-module example measures 13748 B flash on
   ATmega328P after these optimizations (was 15022 B).
 
+## Differences, limits, and mitigations
+
+This section is deliberately honest about where this library's results can
+differ from an official timetable, another app, or your expectation — and
+what to do about each case. The library follows its upstream sources
+(go-hijri, KalenderJawa pustaka, Adhan C) exactly; where upstream behaviour
+is surprising, it is kept and documented here rather than silently
+"corrected".
+
+- **Prayer times are astronomical calculations, not announcements.** Against
+  a published Balikpapan timetable (WITA, 25 Dec 2026 – 20 Jan 2027, custom
+  20°/18°, Syafi'i), 120 of 162 times matched exactly and the rest differed
+  by 1 minute (Dzuhur by up to 2; see next bullet). Official schedules
+  (e.g. Kemenag in Indonesia, or a local mosque) can differ by 0–2 minutes
+  for other reasons too: a different reference point in the city, a safety
+  margin (*ihtiyat*) added by the publisher, or rounding (below).
+  *Mitigation:* treat the output as a starting signal with a few minutes of
+  margin, and confirm religiously consequential times against the official
+  local schedule. To align with one chosen reference timetable, use
+  `CalculationParameters.adjustments` (minutes per prayer) instead of
+  editing the library.
+- **Dzuhur carries upstream's +1 minute.** Following Adhan C,
+  `createPrayerTimes()` adds 1 minute to Dzuhur for most methods (5 minutes
+  for Moon Sighting Committee; 0 for Umm Al-Qura/Gulf/Qatar), consistent
+  with upstream's safety margin. Timetables published without that buffer
+  therefore show Dzuhur 1 minute earlier than this library.
+  *Mitigation:* none needed if you accept upstream behaviour; set
+  `adjustments.dhuhr = -1` only when deliberately matching a specific
+  reference timetable.
+- **Rounding is to the nearest minute.** Library results are rounded to the
+  minute (from seconds). Apps that truncate instead of rounding can differ
+  by 1 minute whenever the seconds fall near a boundary, in either
+  direction. *Mitigation:* treat the boundary minute as "already entered".
+- **Method and madhab choices change the answers — a lot.** Fajr/Isha angles
+  (or a fixed Isha interval after Maghrib) differ per calculation method,
+  and the Asr shadow multiplier (1 for Syafi'i, 2 for Hanafi) can move Asr
+  by many minutes depending on latitude and season. Two apps can both be
+  "correct" and disagree simply because they picked different parameters.
+  *Mitigation:* select the method/madhab your local authority uses, and
+  never compare times computed under different parameters.
+- **Coordinates and timezone are the caller's input — and responsibility.**
+  The library has no clock and no timezone database: DST, where it applies,
+  is yours to handle, and times are returned un-wrapped relative to local
+  midnight (negative or ≥ 86400 when the offset pushes a prayer across
+  midnight; wrap modulo 86400 for display). A 0.1° longitude error shifts
+  times by about 24 seconds; a wrong UTC offset shifts everything by whole
+  hours. *Mitigation:* verify latitude/longitude and the UTC offset minutes
+  you pass, especially around DST changes.
+- **High latitudes and polar day/night.** If sunrise or sunset is undefined,
+  `createPrayerTimes()` returns `STATUS_OUT_OF_RANGE` with a zeroed result
+  (mirroring upstream). The high-latitude rules only provide a fallback for
+  Fajr/Isha twilight. *Mitigation:* expect no schedule there and use an
+  official local timetable; always check the returned `Status` before
+  displaying times.
+- **Two Hijri calendars can differ by a day.** The arithmetic calendar is a
+  fixed 30-year cycle; Umm al-Qura follows the announced Saudi calendar.
+  They disagree by one day on some dates, and an official national
+  determination (e.g. Indonesia's *sidang isbat* / *hilal* observation) can
+  differ from both around a month start. *Mitigation:* pick one calendar
+  and stay with it for display (as this repository's examples do), and
+  verify religious dates against the official announcement.
+- **Javanese calendar limits and one known stale-value issue.** Supported
+  range is 1867–2106 AJ only, and at the kurup change one day is dropped by
+  design (30 Dulkijah 1986 AJ does not occur and is rejected). Separately,
+  `javaneseDayInfo()` does **not** recompute `pasaranNeptu` and
+  `dintenBobot` for days after the 1st: those two fields keep the values of
+  the month's first day (the day's `dinten`/`pasaran` names are always
+  correct). *Mitigation:* do not use those two fields for a specific day
+  other than the 1st — recompute them from the returned dinten/pasaran if
+  you need them (the tables are documented on `JavaneseDayInfo`); the web
+  demo omits them for exactly this reason. On AVR, remember the name
+  functions return a shared buffer: consume each name before the next call.
+- **Precision differs by platform, marginally.** Native/ESP32 builds use
+  `double`; AVR uses `float` and skips the nutation/aberration terms
+  (worth < ~2 seconds of time). This cannot change a displayed minute
+  except exactly at a rounding boundary. *Mitigation:* none needed in
+  practice; use a double build if you must reproduce results bit-for-bit.
+- **Historical Gregorian edge cases.** Before 15 October 1582 this library
+  follows the Julian calendar and rejects the ten skipped reform days
+  (5–14 October 1582), matching the Go source — irrelevant for contemporary
+  schedules, surprising only for historical conversions. Supported ranges
+  overall: Hijri arithmetic from 622 CE, Umm al-Qura 1937–2077, Javanese
+  1936-03-24 – 2106 AJ in Gregorian terms, prayer times 1600–2400;
+  outside them the functions return a non-OK `Status` rather than guessing.
+
+In short: always check the returned `Status`, give prayer times a small
+margin, keep one Hijri calendar per display, and confirm religiously
+consequential dates and times with the official local source.
+
 ## Differences from the Go package
 
 The conversions match the Go implementation for 51 383 consecutive dates
