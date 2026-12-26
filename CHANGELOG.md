@@ -4,6 +4,24 @@ All notable changes to this library are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Web demo in `web/`: prayer-times and multi-calendar (Gregorian/Hijri/
+  Javanese) page driven by a small C++ backend that calls this library
+  as-is. Not part of the Arduino/PlatformIO package (excluded in
+  `library.json`). Default location Balikpapan, Indonesia (WITA).
+
+### Changed
+
+- Library descriptions and tags no longer describe IslamicTool as
+  Hijri-only: `library.json` description/keywords, `library.properties`
+  sentence/paragraph, the README tagline/introduction/features/calendar
+  table, and the GitHub repository description/topics now also cover the
+  Javanese calendar, Adhan prayer times and the web demo. README gains a
+  repository-structure section. No `src/` code or API changes.
+
 ## [2.1.0] - 2026-12-25
 
 ### Changed

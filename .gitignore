@@ -16,6 +16,11 @@
 # Arduino CLI
 build/
 
+# Agent tooling installed locally (not part of the library)
+.agents/
+.taste-skill/
+skills-lock.json
+
 # Editors
 .vscode/
 .idea/

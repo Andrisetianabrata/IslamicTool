@@ -1,0 +1,91 @@
+/* Semantic tokens ala Chakra UI (light). Dark mode: override di .dark. */
+:root {
+  --chakra-bg-canvas: #f7fafc;        /* gray.50  */
+  --chakra-bg-surface: #ffffff;       /* white   */
+  --chakra-bg-subtle: #edf2f7;        /* gray.100 */
+  --chakra-border: #e2e8f0;           /* gray.200 */
+  --chakra-text: #1a202c;             /* gray.900 */
+  --chakra-text-muted: #718096;       /* gray.500 */
+  --chakra-accent: #319795;           /* teal.500 */
+  --chakra-accent-strong: #2c7a7b;    /* teal.600 */
+  --chakra-accent-soft: #e6fffa;      /* teal.50 */
+  --chakra-accent-on: #ffffff;
+}
+html.dark {
+  --chakra-bg-canvas: #10131b;
+  --chakra-bg-surface: #1b2231;
+  --chakra-bg-subtle: #27334a;
+  --chakra-border: #3d4d6b;
+  --chakra-text: #f7fafc;             /* gray.50 */
+  --chakra-text-muted: #aebdd2;
+  --chakra-accent: #4fd1c5;           /* teal.300 */
+  --chakra-accent-strong: #81e6d9;    /* teal.200 */
+  --chakra-accent-soft: #1f4a48;
+  --chakra-accent-on: #1a202c;
+}
+
+body {
+  background-color: var(--chakra-bg-canvas);
+  color: var(--chakra-text);
+}
+
+::selection {
+  background: var(--chakra-accent-soft);
+}
+
+/* Chakra-style focus ring for every interactive element. */
+:focus-visible {
+  outline: 2px solid var(--chakra-accent);
+  outline-offset: 2px;
+}
+
+select,
+input,
+button {
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+/* Tile kalender */
+.day-tile {
+  min-height: 4.5rem;
+  text-align: left;
+}
+@media (min-width: 640px) {
+  .day-tile { min-height: 6.75rem; }
+}
+html.dark .day-tile {
+  background-color: #242f47;
+}
+.day-tile:hover {
+  background-color: var(--chakra-bg-subtle);
+}
+.day-tile[aria-pressed="true"] {
+  background-color: var(--chakra-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--chakra-accent-strong);
+}
+html.dark .day-tile[aria-pressed="true"] {
+  background-color: var(--chakra-accent-soft);
+}
+
+/* Skeleton saat memuat dari backend (Chakra Skeleton). */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--chakra-bg-subtle) 25%,
+    var(--chakra-bg-canvas) 50%,
+    var(--chakra-bg-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s infinite;
+}
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+  select, input, button, .day-tile { transition: none; }
+}
+
+.tabular-nums { font-variant-numeric: tabular-nums; }

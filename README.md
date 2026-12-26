@@ -4,25 +4,36 @@
 [![Arduino Lint](https://github.com/Andrisetianabrata/IslamicTool/actions/workflows/lint.yml/badge.svg)](https://github.com/Andrisetianabrata/IslamicTool/actions/workflows/lint.yml)
 [![Compile examples](https://github.com/Andrisetianabrata/IslamicTool/actions/workflows/compile.yml/badge.svg)](https://github.com/Andrisetianabrata/IslamicTool/actions/workflows/compile.yml)
 
-Gregorian, arithmetic Hijri, and Umm al-Qura date conversion for Arduino, ESP32,
-and ESP8266.
+Gregorian, Hijri (arithmetic and Umm al-Qura), and Javanese date conversion,
+plus Adhan prayer-time calculation, for Arduino, ESP32, and ESP8266.
 
 **Author and maintainer:** [Andri Setianabrata](https://github.com/Andrisetianabrata)
 
-IslamicTool is a C++ port of the Go package [**go-hijri**](https://github.com/hablullah/go-hijri)
-by Radhi Fadlillah. Same calendars, same conversions, but with plain integer
-Julian Day Number arithmetic instead of Go's `time` and `juliandays` packages, so
-it needs no clock and no standard library time support.
+The Hijri/Umm al-Qura core is a C++ port of the Go package
+[**go-hijri**](https://github.com/hablullah/go-hijri) by Radhi Fadlillah. Same
+calendars, same conversions, but with plain integer Julian Day Number
+arithmetic instead of Go's `time` and `juliandays` packages, so it needs no
+clock and no standard library time support. On top of that core this library
+adds two optional header-only modules — the Javanese calendar and Adhan
+prayer times, credited in detail below — and a `web/` demo that serves the
+same C++ calculations from a small local backend.
 
-> **Original project:** <https://github.com/hablullah/go-hijri> (Go, MIT).
-> The conversion logic, the Umm al-Qura table, and the test data all come from
-> there. This repository only adds the C++ implementation and the Arduino
-> packaging.
+> **Original project (core module):** <https://github.com/hablullah/go-hijri>
+> (Go, MIT). The Hijri/Umm al-Qura conversion logic, the Umm al-Qura table,
+> and the test data for the core module all come from there. This repository
+> adds the C++ implementation, the Arduino/PlatformIO packaging, the
+> Javanese and Adhan modules, and the web demo.
 
 ## Features
 
-- Two calendars: arithmetic Hijri (four 30-year leap-year patterns) and Umm al-Qura.
-- Both directions: Gregorian to Hijri and Hijri to Gregorian.
+- Three calendars: arithmetic Hijri (four 30-year leap-year patterns),
+  Umm al-Qura, and the optional Javanese calendar.
+- Both directions: Gregorian to Hijri/Javanese and back.
+- Optional Adhan prayer-times module (`AdhanCalendar.h`, opt-in): all upstream
+  calculation methods, madhab, high-latitude rules and adjustments.
+- Web demo (`web/`, not part of the Arduino library package): a prayer-times
+  and multi-calendar page whose backend is this same C++ library — see
+  [Web demo](#web-demo) below.
 - No dynamic allocation, no external dependencies. The only mutable state is
   a 14-byte name buffer on AVR (see below); everything else is `const`.
 - No `Arduino.h`, no `time.h`, no RTC requirement: pass the date fields yourself.
@@ -40,6 +51,11 @@ it needs no clock and no standard library time support.
 | --- | --- | --- |
 | Arithmetic Hijri | 1 Muharram 1 H (16 July 622) onward | 30-year cycle of 10 631 days |
 | Umm al-Qura | 14 March 1937 – 16 November 2077 | Table of 1741 lunation start days |
+| Javanese (optional) | 1867–2106 AJ (24 March 1936 onward) | Kurup/windu day counts (Asapon/Anenhing), 354/355-day years |
+
+Prayer times are not a calendar conversion: the optional Adhan module takes a
+Gregorian date, coordinates and a UTC offset and returns that day's prayer
+times (supported Gregorian years 1600–2400).
 
 Leap-year patterns for the arithmetic calendar:
 
@@ -49,6 +65,48 @@ Leap-year patterns for the arithmetic calendar:
 | `LEAP_YEARS_BASE15` | 2, 5, 7, 10, 13, 15, 18, 21, 24, 26, 29 (Microsoft "Kuwaiti algorithm") |
 | `LEAP_YEARS_FATTIMID` | 2, 5, 8, 10, 13, 16, 19, 21, 24, 27, 29 (Fatimid empire) |
 | `LEAP_YEARS_HABASH_AL_HASIB` | 2, 5, 8, 11, 13, 16, 19, 21, 24, 27, 30 (Habash al-Hasib) |
+
+## Repository structure
+
+```text
+src/                    C++ library (the actual product)
+  IslamicTool.h/.cpp    Gregorian, arithmetic Hijri, Umm al-Qura core
+  UmmAlQuraData.h       generated Umm al-Qura lunation table (packed)
+  JavaneseCalendar.h    optional Javanese calendar (opt-in, header-only)
+  JavaneseData.h        generated Javanese month-start table (96 bytes)
+  AdhanCalendar.h       optional Adhan prayer times (opt-in, header-only)
+examples/               Arduino sketches: ConvertDate, FullExample (all
+                        three modules), JavaneseDate, PrayerTimes,
+                        ATtinyMinimal
+test/                   hijri.csv / ummalqura.csv (upstream data) and
+                        native/ C++ suites (core, Javanese, Adhan)
+tools/                  generators for the two packed data headers
+web/                    prayer-times & multi-calendar web demo; its C++
+                        backend calls this same library (not packaged
+                        for Arduino/PlatformIO — see library.json
+                        export.exclude)
+platformio*.ini         PlatformIO dev projects (full/tiny/javanese/
+                        adhan variants)
+library.json            PlatformIO Registry metadata (description/tags)
+library.properties      Arduino Library Manager metadata
+```
+
+### Web demo
+
+`web/` is a static Tailwind/JS page plus a dependency-free C++ backend
+(`web/backend/main.cpp`) that includes `src/` as-is and serves its results
+as JSON — the browser does not reimplement any calendar or prayer-time
+formula. Tiles show the hierarchy Gregorian → Hijri → Javanese for each day,
+with the selected day's prayer schedule beside them. Default location is
+Balikpapan, Indonesia (WITA). Build and run from `web/`:
+
+```sh
+./build.sh                              # build backend/islamictool-server
+./backend/islamictool-server 8080       # http://127.0.0.1:8080/
+```
+
+See [`web/README.md`](web/README.md) for the API and the static `data.json`
+fallback.
 
 ## Install
 
