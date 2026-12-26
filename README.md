@@ -456,6 +456,8 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
 
 ## Differences, limits, and mitigations
 
+**Language:** English (default) · [Bahasa Indonesia](#perbedaan-batasan-dan-mitigasi)
+
 This section is deliberately honest about where this library's results can
 differ from an official timetable, another app, or your expectation — and
 what to do about each case. The library follows its upstream sources
@@ -542,6 +544,100 @@ is surprising, it is kept and documented here rather than silently
 In short: always check the returned `Status`, give prayer times a small
 margin, keep one Hijri calendar per display, and confirm religiously
 consequential dates and times with the official local source.
+
+## Perbedaan, batasan, dan mitigasi
+
+**Bahasa:** [English](#differences-limits-and-mitigations) (default) · Bahasa Indonesia
+
+Section ini sengaja jujur tentang di mana hasil library ini bisa berbeda
+dari jadwal resmi, aplikasi lain, atau ekspektasi Anda — dan apa yang harus
+dilakukan untuk setiap kasus. Library ini mengikuti sumber asalnya
+(go-hijri, pustaka KalenderJawa, Adhan C) apa adanya; bila perilaku
+*upstream* terasa mengejutkan, perilaku itu dipertahankan dan didokumentasikan
+di sini, bukan diam-diam "diperbaiki".
+
+- **Waktu sholat adalah hitungan astronomi, bukan pengumuman resmi.**
+  Dibandingkan dengan jadwal Balikpapan yang terbit (WITA, 25 Des 2026 –
+  20 Jan 2027, kustom 20°/18°, Syafi'i), 120 dari 162 waktu cocok persis dan
+  sisanya berbeda 1 menit (Dzuhur sampai 2 menit; lihat poin berikutnya).
+  Jadwal resmi (mis. Kemenag di Indonesia, atau masjid setempat) juga bisa
+  berbeda 0–2 menit karena alasan lain: titik acuan berbeda di dalam kota,
+  margin pengaman (*ihtiyat*) dari penerbit, atau pembulatan (di bawah).
+  *Mitigasi:* perlakukan hasil sebagai sinyal awal dengan margin beberapa
+  menit, dan konfirmasi waktu yang berdampak ibadah ke jadwal resmi
+  setempat. Untuk menyamakan dengan satu jadwal acuan tertentu, gunakan
+  `CalculationParameters.adjustments` (menit per sholat), bukan mengedit
+  library.
+- **Dzuhur membawa +1 menit dari upstream.** Mengikuti Adhan C,
+  `createPrayerTimes()` menambahkan 1 menit ke Dzuhur untuk sebagian besar
+  metode (5 menit untuk Moon Sighting Committee; 0 untuk Umm Al-Qura/Gulf/
+  Qatar), konsisten dengan margin pengaman upstream. Jadwal yang diterbitkan
+  tanpa buffer itu karena itu menunjukkan Dzuhur 1 menit lebih awal daripada
+  library ini. *Mitigasi:* tidak perlu tindakan bila Anda menerima perilaku
+  upstream; atur `adjustments.dhuhr = -1` hanya bila memang ingin menyamakan
+  dengan satu jadwal acuan tertentu.
+- **Pembulatan ke menit terdekat.** Hasil library dibulatkan ke menit
+  terdekat (dari detik). Aplikasi yang memotong (truncation) bisa berbeda
+  1 menit setiap kali detiknya dekat batas menit, ke dua arah sekaligus.
+  *Mitigasi:* perlakukan menit batas sebagai "sudah masuk waktu".
+- **Pilihan metode dan madhab sangat mengubah hasil.** Sudut Fajr/Isya (atau
+  interval tetap Isya setelah Maghrib) berbeda per metode perhitungan, dan
+  pengali bayangan Ashar (1 untuk Syafi'i, 2 untuk Hanafi) bisa menggeser
+  Ashar sampai belasan menit tergantung lintang dan musim. Dua aplikasi bisa
+  sama-sama "benar" tetapi tidak sama hanya karena memilih parameter berbeda.
+  *Mitigasi:* pilih metode/madhab yang dipakai otoritas setempat Anda, dan
+  jangan bandingkan waktu yang dihitung dengan parameter berbeda.
+- **Koordinat dan zona waktu adalah input — dan tanggung jawab — pemanggil.**
+  Library ini tidak punya jam dan tidak punya basis data zona waktu: DST
+  (perubahan jam musim panas), bila berlaku, Anda yang menangani, dan waktu
+  dikembalikan tanpa wrap relatif terhadap tengah malam lokal (negatif atau
+  ≥ 86400 bila offset mendorong sholat melewati tengah malam; lakukan wrap
+  modulo 86400 untuk tampilan). Kesalahan bujur 0,1° menggeser waktu sekitar
+  24 detik; offset UTC yang salah menggeser semuanya berjam-jam.
+  *Mitigasi:* verifikasi lintang/bujur dan offset menit UTC yang Anda
+  berikan, terutama di sekitar pergantian DST.
+- **Lintang tinggi dan malam/siang polar.** Bila sunrise atau sunset tidak
+  terdefinisi, `createPrayerTimes()` mengembalikan `STATUS_OUT_OF_RANGE`
+  dengan hasil nol (mengikuti upstream). Aturan lintang tinggi hanya
+  menyediakan cadangan untuk fajar/senja Isya. *Mitigasi:* perkirakan tidak
+  ada jadwal di sana dan gunakan jadwal resmi setempat; selalu periksa
+  `Status` yang dikembalikan sebelum menampilkan waktu.
+- **Dua kalender Hijriah bisa berbeda sehari.** Kalender aritmetik adalah
+  siklus tetap 30 tahun; Umm al-Qura mengikuti kalender resmi Saudi.
+  Keduanya tidak sama selama satu hari pada beberapa tanggal, dan keputusan
+  resmi nasional (mis. *sidang isbat* Indonesia / observasi *hilal*) bisa
+  berbeda lagi dari keduanya di sekitar awal bulan. *Mitigasi:* pilih satu
+  kalender dan konsisten untuk tampilan (seperti contoh di repo ini), dan
+  verifikasi tanggal keagamaan ke pengumuman resmi.
+- **Batasan kalender Jawa dan satu isu nilai basi yang diketahui.** Rentang
+  yang didukung hanya 1867–2106 AJ, dan pada pergantian kurup satu hari
+  dilewati berdasarkan desain (30 Dulkijah 1986 AJ tidak terjadi dan ditolak).
+  Terpisah dari itu, `javaneseDayInfo()` **tidak** menghitung ulang
+  `pasaranNeptu` dan `dintenBobot` untuk hari setelah tanggal 1: kedua field
+  itu mempertahankan nilai hari pertama bulan ybs (nama `dinten`/`pasaran`
+  pada hari itu selalu benar). *Mitigasi:* jangan gunakan kedua field itu
+  untuk hari tertentu selain tanggal 1 — hitung ulang dari dinten/pasaran
+  yang dikembalikan bila Anda membutuhkannya (tabelnya didokumentasikan di
+  `JavaneseDayInfo`); demo web memang menghilangkannya karena alasan ini.
+  Di AVR, ingat fungsi nama mengembalikan buffer bersama: konsumsi setiap
+  nama sebelum panggilan berikutnya.
+- **Presisi berbeda per platform, tetapi tipis.** Build native/ESP32 memakai
+  `double`; AVR memakai `float` dan melewati suku nutasi/aberasi (bernilai
+  < ~2 detik waktu). Ini tidak bisa mengubah menit yang ditampilkan kecuali
+  persis di batas pembulatan. *Mitigasi:* tidak perlu tindakan praktis;
+  gunakan build double bila Anda harus mereproduksi hasil secara persis.
+- **Kasus tepi Gregorian historis.** Sebelum 15 Oktober 1582 library ini
+  mengikuti kalender Julian dan menolak sepuluh hari yang dilewati reformasi
+  (5–14 Oktober 1582), mengikuti sumber Go — tidak relevan untuk jadwal
+  kontemporer, hanya mengejutkan untuk konversi historis. Rentang yang
+  didukung secara keseluruhan: Hijriah aritmetik sejak 622 M, Umm al-Qura
+  1937–2077, Jawa 24 Maret 1936 – 2106 AJ dalam istilah Gregorian, waktu
+  sholat 1600–2400; di luar itu fungsi mengembalikan `Status` non-OK daripada
+  menebak.
+
+Singkatnya: selalu periksa `Status` yang dikembalikan, beri waktu sholat
+margin kecil, pertahankan satu kalender Hijriah per tampilan, dan konfirmasi
+tanggal serta waktu yang berdampak ibadah ke sumber resmi setempat.
 
 ## Differences from the Go package
 
