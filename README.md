@@ -294,7 +294,7 @@ Measured with PlatformIO (`-Os`, framework Arduino), examples as shipped:
 | Board | Example | Flash | RAM |
 | --- | --- | --- | --- |
 | Arduino Uno (ATmega328P) | `ConvertDate` (Serial, both calendars, names) | 4474 / 32256 B | 248 / 2048 B |
-| Arduino Uno (ATmega328P) | `FullExample` (all three modules) | 13748 / 32256 B | 320 / 2048 B |
+| Arduino Uno (ATmega328P) | `FullExample` (all three modules) | 13826 / 32256 B | 320 / 2048 B |
 | Arduino Nano (ATmega328P) | `ConvertDate` | 4474 / 30720 B | 248 / 2048 B |
 | ATtiny85 | `ATtinyMinimal` (both calendars, no Serial) | 2402 / 8192 B | 15 / 512 B |
 | ATtiny84 | `ATtinyMinimal` | 2400 / 8192 B | 15 / 512 B |
@@ -393,8 +393,8 @@ const char* pasaranName(uint8_t pasaran);      // legi..kliwon (1..5)
   rejects it — so 1 Mukarom 1987 AJ is 26 August 2052. The resulting
   month-start weekdays/pasarans match all 2880 upstream formulas (verified
   exhaustively in `test/native/test_javanese.cpp`).
-- Measured: Uno `JavaneseDate` example 4366 B flash / 340 B RAM;
-  ATtiny85 with Javanese enabled (`attiny85-javanese` env) 2908 B flash /
+- Measured: Uno `JavaneseDate` example 2812 B flash / 208 B RAM;
+  ATtiny85 with Javanese enabled (`attiny85-javanese` env) 2694 B flash /
   15 B RAM, versus 2402 B with it disabled.
 - The name functions follow `ISLAMICTOOL_NO_NAMES` and, on AVR, return a
   shared-buffer copy like the Hijri names.
@@ -445,10 +445,9 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
 - Supported Gregorian years 1600–2400. Polar day/night (sunrise or
   sunset undefined) returns `STATUS_OUT_OF_RANGE` with a zeroed result,
   mirroring upstream returning all-zero times.
-- Measured (before the added presets/extras above — re-measure before
-  relying on them): Uno `PrayerTimes` example 11030 B flash / 334 B RAM
-  (trig dominates); an ATtiny85 sketch doing nothing but Adhan fit at
-  8108 / 8192 B flash (99%) with 17 B RAM — practically alone, so
+- Measured: Uno `PrayerTimes` example 10108 B flash / 276 B RAM
+  (trig dominates); an ATtiny85 sketch doing nothing but Adhan fits at
+  7432 / 8192 B flash (90.7%) with 17 B RAM — practically alone, so
   combined-calendar sketches should target ATmega328P or better.
 - Additional PrayTimes-style presets are appended without renumbering the
   upstream methods: Tehran and Jafari (with a real Maghrib sun-depression
@@ -467,9 +466,8 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
   (`test/native/test_adhan.cpp`); on AVR (single precision, with the
   nutation/aberration terms skipped — worth < ~2 seconds of time) the
   Jakarta example still matches the native double result to the minute
-  in simavr. The full three-module example previously measured 13748 B
-  flash on ATmega328P after these optimizations (was 15022 B); the added
-  presets/extras increase it, so re-measure on your toolchain.
+  in simavr. The full three-module example measures 13826 B flash on
+  ATmega328P after these optimizations (was 15022 B before them).
 
 ## Differences, limits, and mitigations
 

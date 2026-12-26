@@ -294,7 +294,7 @@ Terukur dengan PlatformIO (`-Os`, framework Arduino), contoh apa adanya:
 | Papan | Contoh | Flash | RAM |
 | --- | --- | --- | --- |
 | Arduino Uno (ATmega328P) | `ConvertDate` (Serial, kedua kalender, nama) | 4474 / 32256 B | 248 / 2048 B |
-| Arduino Uno (ATmega328P) | `FullExample` (ketiga modul) | 13748 / 32256 B | 320 / 2048 B |
+| Arduino Uno (ATmega328P) | `FullExample` (ketiga modul) | 13826 / 32256 B | 320 / 2048 B |
 | Arduino Nano (ATmega328P) | `ConvertDate` | 4474 / 30720 B | 248 / 2048 B |
 | ATtiny85 | `ATtinyMinimal` (kedua kalender, tanpa Serial) | 2402 / 8192 B | 15 / 512 B |
 | ATtiny84 | `ATtinyMinimal` | 2400 / 8192 B | 15 / 512 B |
@@ -391,8 +391,8 @@ const char* pasaranName(uint8_t pasaran);      // legi..kliwon (1..5)
   jadi 1 Mukarom 1987 AJ adalah 26 Agustus 2052. Weekday/pasaran awal bulan
   hasilnya cocok dengan semua 2880 rumus upstream (terverifikasi menyeluruh di
   `test/native/test_javanese.cpp`).
-- Terukur: contoh Uno `JavaneseDate` 4366 B flash / 340 B RAM; ATtiny85 dengan
-  Jawa aktif (`attiny85-javanese` env) 2908 B flash / 15 B RAM, versus 2402 B
+- Terukur: contoh Uno `JavaneseDate` 2812 B flash / 208 B RAM; ATtiny85 dengan
+  Jawa aktif (`attiny85-javanese` env) 2694 B flash / 15 B RAM, versus 2402 B
   bila dinonaktifkan.
 - Fungsi nama mengikuti `ISLAMICTOOL_NO_NAMES` dan, di AVR, mengembalikan salinan
   buffer bersama seperti nama Hijriah.
@@ -440,10 +440,9 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
 - Tahun Gregorian yang didukung 1600–2400. Siang/malam polar (sunrise atau
   sunset tidak terdefinisi) mengembalikan `STATUS_OUT_OF_RANGE` dengan hasil
   yang di-nol-kan, meniru upstream yang mengembalikan semua waktu nol.
-- Terukur (sebelum preset/ekstra tambahan di atas — ukur ulang sebelum
-  mengandalkannya): contoh Uno `PrayerTimes` 11030 B flash / 334 B RAM (trig
-  mendominasi); sketsa ATtiny85 yang hanya melakukan Adhan sebelumnya muat
-  pada 8108 / 8192 B flash (99%) dengan 17 B RAM — praktis sendirian, jadi
+- Terukur: contoh Uno `PrayerTimes` 10108 B flash / 276 B RAM (trig
+  mendominasi); sketsa ATtiny85 yang hanya melakukan Adhan muat pada
+  7432 / 8192 B flash (90,7%) dengan 17 B RAM — praktis sendirian, jadi
   sketsa kalender gabungan sebaiknya menarget ATmega328P atau yang lebih besar.
 - Preset tambahan gaya PrayTimes ditambahkan tanpa menomori ulang metode
   upstream: Tehran dan Jafari (dengan sudut depresi matahari Maghrib yang
@@ -462,9 +461,8 @@ Prayer next = nextPrayer(times, secondsOfDayNow);
   (`test/native/test_adhan.cpp`); di AVR (presisi tunggal, dengan suku
   nutasi/aberasi dilewati — bernilai < ~2 detik waktu) contoh Jakarta tetap
   cocok dengan hasil double native sampai menit di simavr. Contoh tiga modul
-  penuh sebelumnya terukur 13748 B flash di ATmega328P setelah optimasi ini
-  (sebelumnya 15022 B); preset/ekstra tambahan menaikkannya, jadi ukur ulang
-  di toolchain Anda.
+  penuh terukur 13826 B flash di ATmega328P setelah optimasi ini
+  (sebelumnya 15022 B).
 
 ## Perbedaan, batasan, dan mitigasi
 

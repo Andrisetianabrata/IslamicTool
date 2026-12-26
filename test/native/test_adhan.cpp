@@ -301,6 +301,14 @@ void testPresetsAndExtras() {
             dstTimes.imsak == summedTimes.imsak &&
             dstTimes.duha == summedTimes.duha,
         "dst wrapper");
+  PrayerTimes overflowTimes;
+  check(createPrayerTimesWithDstOffset(date, coord, mwl, 2147483647, 60,
+                                       overflowTimes) ==
+            STATUS_INVALID_DATE &&
+            createPrayerTimesWithDstOffset(date, coord, mwl, -2147483647,
+                                           -60, overflowTimes) ==
+                STATUS_INVALID_DATE,
+        "dst wrapper overflow guard");
 
   // ADHAN_NONE: no safe fallback where twilight does not occur.
   CalculationParameters noneParams =

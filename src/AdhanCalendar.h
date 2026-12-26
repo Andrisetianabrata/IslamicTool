@@ -1051,6 +1051,11 @@ inline Status createPrayerTimesWithDstOffset(
     const GregorianDate& date, const Coordinates& coordinates,
     const CalculationParameters& params, int32_t standardOffsetMinutes,
     int32_t dstOffsetMinutes, PrayerTimes& result) {
+  // Validate before summing so extreme inputs cannot overflow int32_t.
+  if (standardOffsetMinutes < -840 || standardOffsetMinutes > 840 ||
+      dstOffsetMinutes < -840 || dstOffsetMinutes > 840) {
+    return STATUS_INVALID_DATE;
+  }
   return createPrayerTimes(date, coordinates, params,
                            standardOffsetMinutes + dstOffsetMinutes, result);
 }
